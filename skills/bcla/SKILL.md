@@ -19,9 +19,15 @@ For a request to export a completed build as a standalone Makefile/Dockerfile pr
 
 1. Read the selected task or list tasks for the actual session identity when available. Do not fabricate a thread ID. If multiple tasks could match, ask for the task ID; never silently select the newest global task.
 2. For a new task, establish canonical repository, requested revision, target images/variants, user constraints and supplied Dockerfile/environment. Resolve ambiguity before costly work; persist with `task_open(action=create)`.
-3. For a waiting task, read its wait contract first. Check that the user's supplied path exists and meets version, format, completeness and architecture requirements. A statement that an artifact exists is insufficient. Missing paths or invalid inputs leave the task waiting. Copy validated inputs into the task workspace; never clear the wait just because the user said "continue".
+3. For a waiting task, validate the user's response against its wait contract. For artifact inputs, check that the supplied path exists and meets version, format, completeness and architecture requirements, then copy validated inputs into the task workspace. Missing or invalid inputs leave the task waiting; "continue" alone does not satisfy a pending choice or artifact requirement.
 4. If the user reports that a recorded manual CI cannot produce the requested version, record that evidence and resume the source fallback under `fix-pkg-miss`. Do not repeat the same CI recommendation.
 5. Resume interrupted commands by reading their execution records and container state. Do not rerun a still-running command or an UNKNOWN/TIMED_OUT execution without determining whether the container workload remains active.
+
+## Confirm the image build route
+
+During initial analysis, inspect the requested version's upstream documentation, Dockerfiles and build entrypoints. If multiple upstream-supported artifact-to-image routes fit the task and the user has not selected one, save `WAITING_FOR_USER` with the supported options, brief differences and resume point, then ask the user to choose. A supplied Dockerfile or explicit constraints may already determine a single route; helper images and KB availability do not establish user preference. Do not invent packaging routes.
+
+Record the selected route in task constraints before acquisition/build execution; changing it requires user agreement. Resource-first acquisition still applies within that route: choosing a package format does not require compiling it.
 
 ## Decide acquisition before construction
 
