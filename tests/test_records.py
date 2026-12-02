@@ -23,6 +23,17 @@ class RecordTests(unittest.TestCase):
     def checkpoint(self, changes):
         return self.store.checkpoint(self.task_id, self.store.get(self.task_id)["revision"], changes)
 
+    def test_artifact_goal_and_result_persist_without_image_state(self):
+        task = self.store.create(dict(kind="artifact", project="example", targets=["server-rpm"],
+                                      route="rpm", compatibility=dict(libc="glibc")))
+        result = dict(artifacts=[dict(name="server.rpm", path="artifacts/server.rpm",
+                                      architecture="loongarch64", format="rpm")])
+        self.store.checkpoint(task["id"], task["revision"], dict(status="SUCCEEDED", result=result))
+        restored = self.store.get(task["id"])
+        self.assertEqual(restored["goal"]["kind"], "artifact")
+        self.assertEqual(restored["result"], result)
+        self.assertNotIn("images", restored["result"])
+
     def execution(self, suffix="a", status="FAILED"):
         job = dict(id="exec-" + suffix * 32, status=status, exit_code=1, ended_at="now")
         return self.store.reserve_execution(self.task_id, job)

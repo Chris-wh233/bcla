@@ -1,6 +1,6 @@
 # gen-maker：生成扁平构建项目
 
-触发条件：用户要求将已成功完成的 BCLA 任务导出为独立的 Dockerfile/Makefile 项目。不会自动生成知识库经验、恢复原任务或发布镜像。
+触发条件：用户要求将已成功完成的 BCLA 镜像任务导出为独立的 Dockerfile/Makefile 项目。不支持独立产物任务，不会自动生成知识库经验、恢复原任务或发布镜像。
 
 ```text
 @BCLA $bcla:gen-maker 为任务 bcla-... 生成扁平构建项目

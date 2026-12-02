@@ -1,17 +1,17 @@
 {
   "name": "bcla",
   "version": "2.0.0",
-  "description": "Skill-led LoongArch64 container builds with a small persistent task store.",
+  "description": "Skill-led LoongArch64 image and artifact builds with a small persistent task store.",
   "author": {"name": "Chris-wh233"},
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "BCLA",
-    "shortDescription": "Skill-led LoongArch64 container builds",
-    "longDescription": "Build and resume LoongArch64 container tasks in the current conversation. Skills guide decisions; tools persist checkpoints and execution evidence.",
+    "shortDescription": "LoongArch64 image and artifact builds",
+    "longDescription": "Build and resume LoongArch64 image or artifact tasks in the current conversation. Skills guide decisions; tools persist checkpoints and execution evidence.",
     "developerName": "Chris-wh233",
     "category": "Developer Tools",
     "capabilities": ["Interactive", "Write"],
-    "defaultPrompt": ["Build a LoongArch64 container image", "Resume a paused BCLA task"]
+    "defaultPrompt": ["Build a LoongArch64 container image", "Build a LoongArch64 binary or package", "Resume a paused BCLA task"]
   }
 }

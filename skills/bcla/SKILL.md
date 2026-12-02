@@ -1,6 +1,6 @@
 ---
 name: bcla
-description: "Start or resume BCLA LoongArch64 container builds in the current conversation when explicitly invoked with @BCLA, @bcla, or this plugin's qualified skill name. Skills and the model choose the build route; the task store saves facts without scheduling work."
+description: "Start or resume BCLA LoongArch64 image or artifact builds in the current conversation when explicitly invoked with @BCLA, @bcla, or this plugin's qualified skill name. Skills choose the route; the task store saves facts without scheduling."
 ---
 
 # BCLA
@@ -18,20 +18,20 @@ Activate task execution only when explicitly requested. Ordinary conversation ma
 For a request to export a completed build as a standalone Makefile/Dockerfile project, read [gen-maker](../gen-maker/SKILL.md) and follow its export-only workflow before entering the build/resume steps below. Its default is the current conversation's most recently created task; that selection rule applies only to this export. Exporting does not resume the build, change task status or generate knowledge-base experience.
 
 1. Read the selected task or list tasks for the actual session identity when available. Do not fabricate a thread ID. If multiple tasks could match, ask for the task ID; never silently select the newest global task.
-2. For a new task, establish canonical repository, requested revision, target images/variants, user constraints and supplied Dockerfile/environment. Resolve ambiguity before costly work; persist with `task_open(action=create)`.
+2. For a new task, establish canonical repository, requested revision, `goal.kind` (`image` or `artifact`), targets, output format/compatibility constraints and supplied build source/environment. Existing tasks without kind remain image tasks unless the recorded request clearly says otherwise. Resolve ambiguity before costly work; persist with `task_open(action=create)`.
 3. For a waiting task, validate the user's response against its wait contract. For artifact inputs, check that the supplied path exists and meets version, format, completeness and architecture requirements, then copy validated inputs into the task workspace. Missing or invalid inputs leave the task waiting; "continue" alone does not satisfy a pending choice or artifact requirement.
 4. If the user reports that a recorded manual CI cannot produce the requested version, record that evidence and resume the source fallback under `fix-pkg-miss`. Do not repeat the same CI recommendation.
 5. Resume interrupted commands by reading their execution records and container state. Do not rerun a still-running command or an UNKNOWN/TIMED_OUT execution without determining whether the container workload remains active.
 
-## Confirm the image build route
+## Confirm the build route
 
-During initial analysis, inspect the requested version's upstream documentation, Dockerfiles and build entrypoints. If multiple upstream-supported artifact-to-image routes fit the task and the user has not selected one, save `WAITING_FOR_USER` with the supported options, brief differences and resume point, then ask the user to choose. A supplied Dockerfile or explicit constraints may already determine a single route; helper images and KB availability do not establish user preference. Do not invent packaging routes.
+During initial analysis, inspect the requested version's upstream documentation and build/packaging entrypoints, plus Dockerfiles for image tasks. If multiple supported output formats or artifact-to-image routes fit the task and the user has not selected one, save `WAITING_FOR_USER` with the options, brief differences and resume point, then ask the user to choose. A supplied build definition or explicit constraints may already determine a single route; helper images and KB availability do not establish user preference. Do not invent packaging routes.
 
 Record the selected route in task constraints before acquisition/build execution; changing it requires user agreement. Resource-first acquisition still applies within that route: choosing a package format does not require compiling it.
 
 ## Decide acquisition before construction
 
-A request to build an image specifies a deliverable, not permission to assume its binaries must be compiled. Once identity and required image inputs are known, read [fix-pkg-miss](../fix-pkg-miss/SKILL.md) and its [source references](../fix-pkg-miss/references/sources.md) for every required non-image artifact not already validated and available. This includes the project's own binary/distribution, even if its official Dockerfile contains a compile stage or downloads an amd64 archive. Do this before choosing a source-build route, adding compilation stages, or installing a compiler stack for that artifact. Lightweight inspection to identify inputs remains allowed; no deliberate failing build is needed.
+A request for an image or artifact specifies a deliverable, not permission to assume its binaries must be compiled. Once identity and required inputs are known, read [fix-pkg-miss](../fix-pkg-miss/SKILL.md) and its [source references](../fix-pkg-miss/references/sources.md) for every required non-image artifact not already validated and available, unless explicitly requested from source. This includes the project's own binary/distribution, even if its official Dockerfile contains a compile stage or downloads an amd64 archive. Do this before choosing a source-build route, adding compilation stages, or installing a compiler stack for that artifact. Lightweight inspection to identify inputs remains allowed; no deliberate failing build is needed.
 
 The acquisition decision must have actual evidence: requested artifact/version and consumer constraints; applicable sources queried with URLs and results; accepted candidate or concrete rejection reasons; applicable CI result; chosen route and reason. Save this concise conclusion in the existing checkpoint. A plan to search or reading the Skill is not a completed search. Reuse current matching evidence on resume rather than searching again after every failure.
 
@@ -58,11 +58,11 @@ Skills are instructions to read and apply, not automatically invoked functions. 
 
 These are situational routing rules, not Controller phases. The acquisition-before-construction rule above is not optional when its trigger applies:
 
-- Before broad source analysis: use `use-experience` once identity and targets are known. Pass final-image family/libc constraints separately from helper-container choices; compatible knowledge is organized by project/version/runtime family. Record actual final runtime bases from successful build arguments and image evidence for later experience generation.
+- Before broad source analysis: use `use-experience` once identity, kind and targets are known. Match image runtime or artifact format/ABI constraints separately from helper-container choices; follow [knowledge identity](../../docs/knowledge-layout.md).
 - Before project commands: use `get-container-image` to obtain a compatible helper. All project analysis, fetching, modifications, generation, compilation and tests run inside helpers. Host operations may handle task files, KB metadata, Docker lifecycle and input transfer.
-- Find the official Dockerfile, including official cross-repository references, or use the user-supplied source. Record URL/repository, commit, path and exact original bytes. If no authoritative source can be established, ask the user and wait. Never invent a replacement Dockerfile.
+- For image tasks, find the official Dockerfile, including cross-repository references, or use the user-supplied source. Record URL/repository, commit, path and exact original bytes; ask and wait if unavailable. Artifact tasks use upstream/user build and packaging definitions, not a mandatory Dockerfile. Do not invent a replacement build route.
 - When adapting or finalizing a Dockerfile, apply [Dockerfile guidelines](../../docs/dockerfile-guidelines.md): preserve upstream stages and layout while allowing verified prebuilt resources to replace compilation inside the same stage.
-- Inspect all final-image inputs, including project distribution archives and generated frontend files. Absence triggers `fix-pkg-miss` before automatically choosing source construction.
+- Inspect required inputs, including project distributions and generated frontend files. Absence triggers `fix-pkg-miss` before source construction; explicit source-build requirements still apply.
 - Before using downloaded Java distributions, JARs or WARs, apply the [native-library check](../fix-pkg-miss/references/java-native.md), including nested JARs. Official download instructions and filenames without architecture classifiers do not exempt them.
 - When a project involves LuaJIT 2.1, whether missing, bundled, or downloaded/compiled by existing build scripts, first read the [LuaJIT source rule](../fix-pkg-miss/references/sources.md#luajit-21) before choosing its acquisition or adaptation route. This applies even without a missing-package error.
 - When failure belongs to tracked project source/build logic, use `building-first`. A verified FROM mapping may be applied before a failing build; do not deliberately run a known wrong-architecture base.
@@ -87,7 +87,7 @@ For older tasks, `task_open(get)` may contain historical node notes and `task_co
 
 ## Route changes and pauses
 
-Record a current decision with its evidence and conditions for reconsidering it. If an architecture-independent artifact is assigned to external generation, immediately save `WAITING_FOR_USER` and stop the build. Do not first resolve its native generator dependencies, attempt native generation, mark the artifact unnecessary, or continue an image build requiring that artifact.
+Record a current decision with its evidence and conditions for reconsidering it. If an architecture-independent artifact is assigned to external generation, immediately save `WAITING_FOR_USER` and stop the build. Do not first resolve its native generator dependencies, attempt native generation, mark the artifact unnecessary, or continue a build requiring that artifact.
 
 Reassess the affected artifact's route whenever a new native prerequisite, growing adaptation scope, or replacement compiler/plugin changes its cost or semantics. Compare existing resources, native generation, and a concrete external producer against the same acceptance criteria. Read `fix-pkg-miss` for the newly missing component; do not silently skip its configured sources or available CI. If evidence already establishes the external-generation conditions, pause immediately instead of resolving children just to finish a checklist. Native generation is allowed when supported by evidence; the label "frontend" alone determines neither route.
 
@@ -105,9 +105,14 @@ When the user explicitly requests environment cleanup, resolve the task ID and c
 
 Continue while useful work remains within the user's request. End on a real pause, cancellation, interruption or verified completion; BCLA does not force Codex to continue after a turn ends.
 
-Before recording `SUCCEEDED`, compare the final Dockerfile with its recorded baseline using [Dockerfile guidelines](../../docs/dockerfile-guidelines.md). Complete cleanup before the final build/test; a later reformatted file is not covered by an earlier build. Verify every requested image exists, has immutable image ID/digest and Linux LoongArch64 architecture, and passes required startup/smoke tests without helper proxy overlays. Record any allowed optional omissions. A compilation exit code alone does not prove image success.
+Before recording `SUCCEEDED`, verify every requested deliverable, not just compilation exit status:
 
-Save final Dockerfiles and retained patches with `task_file(action=save)` before writing the result. Reference successful execution IDs, input provenance, image identities and test evidence. Do not freeze the task against later factual corrections. The store records the model's status; it does not certify success.
+- Image tasks: compare the exact final Dockerfile with its baseline under [Dockerfile guidelines](../../docs/dockerfile-guidelines.md), then build/test that file. Verify immutable image identities, Linux LoongArch64 architecture and required startup/smoke behavior without helper overlays.
+- Artifact tasks: record accepted output paths, versions, formats, architecture/libc/ABI (or evidence of architecture independence), necessary companion files and successful execution/install/link/consumer tests. No final image or Dockerfile is required. Preserve outputs beyond temporary container storage; do not silently replace an explicitly requested source build with a download.
+
+Record allowed omissions and validation limits. Image-task intermediates stay resources, not automatically separate tasks; a validated artifact can later have its own recipe without implying image success.
+
+Save final text build definitions and retained patches with `task_file(action=save)` before writing the result. Keep large/binary outputs at their recorded artifact paths. Reference successful execution IDs, input provenance, accepted outputs and test evidence. Do not freeze the task against later factual corrections. The store records the model's status; it does not certify success.
 
 Capture every modification actually used to produce an accepted artifact, including temporary generator/config changes, before restoring the source. Keep exact applied patch/config and its successful execution reference. A clean final Git diff cannot establish that the unmodified source produced the output. Final result should reference accepted resource, file and execution evidence, not copy the complete failed-attempt history.
 

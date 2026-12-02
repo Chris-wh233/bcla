@@ -1,23 +1,22 @@
 # BCLA recipe format
 
-Use `schema_version: 3`, `producer: "bcla"`, `kind: "image"` (or `"dependency"`), and `status: "verified"`. Read [knowledge identity and variants](../../../docs/knowledge-layout.md) for layout, runtime-family evidence, grouping and selection rules.
+Use schema 4, `producer: bcla`, `status: verified`, and `kind: image` or `artifact`. Context-only dependency notes may use `kind: dependency`; see [knowledge layout](../../../docs/knowledge-layout.md).
 
-Required facts:
+Common fields:
 
-- `repository`: canonical HTTPS repository URL; `requested_version`; `resolved_commit`.
-- `targets`: nonempty unique target names assigned to this recipe, not necessarily all targets of the originating task.
-- `build`: nonempty array of `{cwd, command, environment, execution_id}` for successful effective commands. Paths should use explained reproducible variables rather than ephemeral absolute task paths.
-- `tests`: nonempty array of `{command, execution_id, result: "passed"}`.
-- `files`: array of `{path, sha256}`, relative to this recipe; include final Dockerfiles, patches and explanatory files except experience.json itself.
-- `variant`: image recipes only, final runtime family such as debian/alpine/openeuler/scratch, matching the directory. No tag or registry prefix. Dependency recipes do not require this field.
-- `images`: for image recipes, nonempty records with `target`, `id`, `architecture: "loong64"` or `"loongarch64"`, `dockerfile`, `source` describing official/user provenance, and `runtime_base: {family, reference, libc}`. Each family equals variant; reference is the exact effective runtime base, not the helper or overridden ARG default. Include digest and distribution/version when verified. Images must cover exactly the unique targets of this recipe; split other families into independent recipes.
-- `artifacts`: for dependency recipes, nonempty records with name, version, source, content identity and consumers. Native artifacts require verified architecture/ABI; architecture-independent artifacts require evidence of that classification.
-- `dependencies`: existing resource provenance or relative references to flat dependency recipes.
-- `applicability`: required files, build entrypoints, compatible targets and environment assumptions.
-- `provenance`: task ID and checkpoint revision used for generation.
+- `repository`, exact `requested_version`, `resolved_commit`.
+- `targets`: nonempty unique names of outputs covered here.
+- `build`: successful `{cwd, command, environment, execution_id}` entries, with explained reproducible variables instead of ephemeral paths.
+- `tests`: actual `{command, execution_id, result: passed}` evidence. State validation limits; do not invent commands from prose.
+- `files`: nonempty `{path, sha256}` entries for recipe-relative accepted definitions, patches and documentation; exclude experience.json itself and do not invent mandatory publisher checksums.
+- `dependencies`: resource provenance or `{recipe: <relative-directory>, kind, ...consumer requirements}` references. Source-built reusable outputs belong to their own project's artifact recipes; embedded notes stay flat under the owning recipe's dependencies directory.
+- `applicability`: files/entrypoints, compatible targets and environment assumptions; `provenance`: task ID/revision and actual production context.
+- `route`: confirmed packaging route where relevant.
 
-Do not present task-local execution IDs as universally resolvable URLs. They identify the local evidence; README and commands must carry sufficient information for another build.
+Image recipes require `variant` (final runtime family) and nonempty `images`. Each image has target, immutable id, architecture loong64/loongarch64, accepted dockerfile path, official/user source and `runtime_base={family, reference, libc}`. Images cover exactly the declared targets and match variant. Store under `<version>/images/<variant>`.
 
-Indexes are derived from metadata. They do not upgrade an old or damaged recipe to verified status. Publisher hashes are optional; `files.sha256` are locally calculated hashes for exact recipe file bytes.
+Artifact recipes require `artifact_type`, `variant`, `compatibility={architecture, libc, abi, ...}` and nonempty `artifacts`. Each artifact records target, name, version, source and accepted output identity/location plus relevant production evidence. Output target coverage matches targets; compatibility describes actual native ABI or evidence of architecture independence. No images or mandatory Dockerfile. Store under `<version>/artifacts/<artifact_type>/<variant>`.
 
-`scripts/kb_index.py` checks schema 3 paths and runtime-base metadata, builds one project-level index with version/variant paths, and excludes dependency recipes from image candidates. Schema 2 reading/validation remains available for existing knowledge; do not generate new schema 2 recipes or migrate old ones implicitly.
+An artifact recipe preserves standalone producer and consumer evidence, even if generated from an image task. A final image smoke test alone does not establish an undocumented standalone build. Downloaded resources without production/preparation are provenance, not source recipes.
+
+References may span projects but remain within the checkout, resolve to real recipes and have no cycles. Local execution IDs identify historical evidence, not public URLs; README and files must explain reproduction. Indexes are derived; old schema 2/3 remains readable, while new generation uses schema 4.

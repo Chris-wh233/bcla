@@ -1,6 +1,6 @@
 ---
 name: gen-maker
-description: On user request, export a SUCCEEDED BCLA task into a flat, portable Dockerfile/Makefile project using accepted files and execution evidence. Supports multiple images, patches and separately supplied artifacts; defaults to the current conversation's most recently created task.
+description: On user request, export a SUCCEEDED BCLA image task into a flat, portable Dockerfile/Makefile project using accepted files and execution evidence. Not for standalone artifact tasks; defaults to this conversation's most recently created task.
 ---
 
 # Generate a flat build project
@@ -13,7 +13,7 @@ Run on a user request to export a build project, including natural language rout
 
 - An explicit task ID takes precedence. Otherwise select the current conversation's task; if several belong to this conversation, select the most recently created one, not the most recently updated or most recently successful one. Announce the selected task ID before exporting.
 - Use the actual session identity with `task_open(action=list)` when available. Without MCP thread metadata, the list can include all tasks: verify session ownership using recorded session IDs or task creation evidence in this conversation. Never substitute the globally newest task or invent a session ID. If ownership or creation order cannot be established, ask for the task ID.
-- Read the selected task and require `SUCCEEDED` with consistent final-image and successful build/test evidence. If it is unfinished or later findings invalidate its success, explain what must be completed first; do not silently choose an older task, resume a build, or change task status.
+- Read the selected task and require an image task with `SUCCEEDED` and consistent final-image/build/test evidence. Standalone artifact tasks are not supported; explain rather than inventing an image or selecting another task. For unfinished or invalidated tasks, explain what must be completed first without resuming or changing status.
 - Use the requested output directory, otherwise `<BCLA_HOME>/exports/<task-id>/` (`BCLA_HOME` defaults to `~/.local/share/bcla`). Keep it outside the task workspace and accepted-file storage. Inspect existing output before writing; identical contents may be reused, but preserve user edits and conflicting exports by using a new sibling directory and reporting its path.
 
 ## Recover the accepted build

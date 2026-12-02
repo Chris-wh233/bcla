@@ -19,4 +19,4 @@ The comma-separated fallback does not automatically handle every network error. 
 
 The overlay applies only to commands executing directly in helpers. Do not forward it into Docker build stages, project files, final image configuration or reusable recipes. If a target stage needs a fix, use `building-first` to evaluate a project-supported cache/vendor/configurable mechanism, preserving reproducibility without hard-coding the regional endpoint.
 
-Validate final images without the overlay and exclude transient variables from accepted commands and experience. Removal of this optional Skill must not break the BCLA workflow.
+Validate delivered images/artifacts without the overlay and exclude transient variables from accepted commands and experience. Removal of this optional Skill must not break the BCLA workflow.

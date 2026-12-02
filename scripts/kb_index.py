@@ -32,16 +32,22 @@ def repository_directory(repository):
 
 
 def recipe_directory(root, path, recipe):
-    """Schema 3 image paths are rooted in repository identity, not file depth."""
-    if recipe.get("schema_version") != 3 or recipe.get("producer") != "bcla":
+    """Current recipe paths are rooted in repository identity, not file depth."""
+    schema = recipe.get("schema_version")
+    if schema not in {3, 4} or recipe.get("producer") != "bcla":
         return path.parent.parent
     if recipe["kind"] == "dependency":
         parent = path.parents[2] / "experience.json"
         if path.parent.parent.name != "dependencies" or not parent.is_file():
-            raise ValueError("Dependency recipes must be flat under an image variant's dependencies directory")
+            raise ValueError("Context dependencies must be flat under a parent recipe's dependencies directory")
         return None
     project = root / repository_directory(recipe["repository"])
-    expected = project / version_directory(recipe["requested_version"]) / recipe["variant"] / "experience.json"
+    directory = project / version_directory(recipe["requested_version"])
+    if schema == 4:
+        directory /= "images" if recipe["kind"] == "image" else "artifacts"
+        if recipe["kind"] == "artifact":
+            directory /= recipe["artifact_type"]
+    expected = directory / recipe["variant"] / "experience.json"
     if path != expected:
         raise ValueError("Recipe directory does not match repository/version/variant")
     return project
@@ -74,12 +80,20 @@ def validate(path, recipe):
         raise ValueError("Missing version or verified status")
     if recipe.get("producer") != "bcla":
         return "historical_metadata_only"
-    if recipe.get("schema_version") not in {2, 3} or not recipe.get("resolved_commit"):
+    if recipe.get("schema_version") not in {2, 3, 4} or not recipe.get("resolved_commit"):
         raise ValueError("Missing revision/schema")
     version_directory(recipe["requested_version"])
     for key in ("targets", "build", "tests", "files"):
         if not isinstance(recipe.get(key), list) or not recipe[key]:
             raise ValueError(f"Missing {key}")
+    if recipe["schema_version"] == 4:
+        targets = recipe["targets"]
+        if any(not isinstance(t, str) or not t.strip() for t in targets) or len(set(targets)) != len(targets):
+            raise ValueError("Targets must be unique nonempty names")
+        if recipe.get("kind") in {"image", "artifact"}:
+            for field in ("variant", "artifact_type") if recipe["kind"] == "artifact" else ("variant",):
+                if not isinstance(recipe.get(field), str) or not re.fullmatch(r"[a-z][a-z0-9-]*", recipe[field]):
+                    raise ValueError(f"Missing or invalid {field}")
     for build in recipe["build"]:
         if not all(build.get(key) for key in ("cwd", "command", "execution_id")):
             raise ValueError("Incomplete build command")
@@ -96,7 +110,7 @@ def validate(path, recipe):
             raise ValueError(f"Hash mismatch: {relative}")
         files[entry["path"]] = file
     if recipe.get("kind") == "image":
-        if recipe["schema_version"] == 3:
+        if recipe["schema_version"] >= 3:
             variant = recipe.get("variant")
             if not isinstance(variant, str) or not re.fullmatch(r"[a-z][a-z0-9-]*", variant):
                 raise ValueError("Missing or invalid image variant")
@@ -107,7 +121,7 @@ def validate(path, recipe):
                     or image.get("dockerfile") not in files or not image.get("source")):
                 raise ValueError("Incomplete image evidence")
             covered.add(image["target"])
-            if recipe["schema_version"] == 3:
+            if recipe["schema_version"] >= 3:
                 base = image.get("runtime_base")
                 if (not isinstance(base, dict) or base.get("family") != variant
                         or not isinstance(base.get("reference"), str) or not base["reference"].strip()
@@ -115,10 +129,27 @@ def validate(path, recipe):
                     raise ValueError("Runtime base must identify variant family, exact reference and libc")
         if not set(recipe["targets"]).issubset(covered):
             raise ValueError("Image targets not covered")
-        if recipe["schema_version"] == 3 and (set(recipe["targets"]) != covered
+        if recipe["schema_version"] >= 3 and (set(recipe["targets"]) != covered
                                              or len(covered) != len(images)
                                              or len(set(recipe["targets"])) != len(recipe["targets"])):
             raise ValueError("Variant targets must exactly match unique image targets")
+    elif recipe.get("kind") == "artifact" and recipe["schema_version"] == 4:
+        if recipe.get("images"):
+            raise ValueError("Artifact recipes must not claim image outputs")
+        artifacts = recipe.get("artifacts")
+        compatibility = recipe.get("compatibility")
+        if (not isinstance(compatibility, dict) or not compatibility.get("architecture")
+                or not compatibility.get("libc") or not compatibility.get("abi")):
+            raise ValueError("Missing artifact compatibility: architecture, libc and ABI")
+        if (not isinstance(artifacts, list) or not artifacts
+                or any(not isinstance(a, dict) or not all(a.get(k) for k in ("target", "name", "version", "source"))
+                       for a in artifacts)):
+            raise ValueError("Incomplete artifact evidence")
+        if {a["target"] for a in artifacts} != set(recipe["targets"]):
+            raise ValueError("Artifact targets must match declared outputs")
+        for artifact in artifacts:
+            if artifact.get("architecture", compatibility["architecture"]) not in {compatibility["architecture"], "independent"}:
+                raise ValueError("Artifact architecture conflicts with compatibility")
     elif recipe.get("kind") == "dependency":
         if not recipe.get("artifacts"):
             raise ValueError("Missing dependency artifacts")
@@ -127,11 +158,60 @@ def validate(path, recipe):
     return "structure_and_hashes_valid"
 
 
+def recipe_identity(recipe):
+    return (recipe["repository"].rstrip("/").removesuffix(".git"),
+            recipe["requested_version"], recipe.get("kind"),
+            recipe.get("artifact_type"), recipe.get("variant"))
+
+
+def validate_references(root, recipes):
+    edges = {}
+    for path, recipe in recipes.items():
+        edges[path] = []
+        dependencies = recipe.get("dependencies", [])
+        if not isinstance(dependencies, list):
+            raise ValueError(f"{path.relative_to(root)}: dependencies must be an array")
+        if recipe.get("schema_version") == 4 and recipe.get("kind") == "dependency":
+            parent = path.parents[2] / "experience.json"
+            if recipes.get(parent, {}).get("kind") not in {"image", "artifact"}:
+                raise ValueError("Context dependencies require an image/artifact owner, not another dependency")
+        for dependency in dependencies:
+            if not isinstance(dependency, dict) or not dependency.get("recipe"):
+                continue
+            if not isinstance(dependency["recipe"], str):
+                raise ValueError(f"{path.relative_to(root)}: recipe reference must be a relative string")
+            relative = Path(dependency["recipe"])
+            target = (path.parent / relative).resolve()
+            if target.name != "experience.json":
+                target /= "experience.json"
+            if relative.is_absolute() or not target.is_relative_to(root) or target not in recipes:
+                raise ValueError(f"{path.relative_to(root)}: missing or escaping recipe reference {relative}")
+            if (recipe.get("schema_version") == 4 and dependency.get("kind")
+                    and dependency["kind"] != recipes[target].get("kind")):
+                raise ValueError(f"{path.relative_to(root)}: recipe reference kind mismatch")
+            edges[path].append(target)
+    visiting, visited = set(), set()
+
+    def visit(path):
+        if path in visiting:
+            raise ValueError(f"Cyclic recipe references: {path.relative_to(root)}")
+        if path in visited:
+            return
+        visiting.add(path)
+        for target in edges[path]:
+            visit(target)
+        visiting.remove(path)
+        visited.add(path)
+
+    for path in edges:
+        visit(path)
+
+
 def rebuild(root, check=False):
     root = Path(root).resolve()
     if not root.is_dir():
         raise ValueError("Knowledge checkout does not exist")
-    projects, warnings, identities = {}, [], set()
+    projects, warnings, identities, recipes = {}, [], set(), {}
     errors = []
     for path in sorted(root.rglob("experience.json")):
         if not path.resolve().is_relative_to(root):
@@ -144,18 +224,22 @@ def rebuild(root, check=False):
             recipe = json.loads(path.read_text())
             validation = validate(path, recipe)
             project_directory = recipe_directory(root, path, recipe)
+            recipes[path.resolve()] = recipe
             if recipe.get("kind") == "dependency":
                 continue
-            identity = (recipe["repository"].rstrip("/").removesuffix(".git"),
-                        recipe["requested_version"], recipe.get("variant"))
+            identity = recipe_identity(recipe)
             if identity in identities:
-                raise ValueError("Duplicate repository/version/variant identity")
+                raise ValueError("Duplicate recipe identity: repository/version/kind/type/variant")
             identities.add(identity)
             entry = dict(version=recipe["requested_version"], path=path.parent.relative_to(project_directory).as_posix(),
-                         status=recipe["status"], targets=recipe.get("targets", []), validation=validation)
+                         kind=recipe.get("kind", "image"), status=recipe["status"],
+                         targets=recipe.get("targets", []), validation=validation)
             if recipe.get("variant") is not None:
                 entry["variant"] = recipe["variant"]
-            project = projects.setdefault(project_directory, dict(schema_version=3, repository=recipe["repository"], experiences=[]))
+            for key in ("artifact_type", "compatibility", "route"):
+                if recipe.get(key) is not None:
+                    entry[key] = recipe[key]
+            project = projects.setdefault(project_directory, dict(schema_version=4, repository=recipe["repository"], experiences=[]))
             if project["repository"].rstrip("/").removesuffix(".git") != recipe["repository"].rstrip("/").removesuffix(".git"):
                 raise ValueError("Conflicting repositories in one project directory")
             project["experiences"].append(entry)
@@ -167,10 +251,11 @@ def rebuild(root, check=False):
                 warnings.append(message)
     if errors:
         raise ValueError("\n".join(errors))
+    validate_references(root, recipes)
     if not check:
         for directory, project in projects.items():
             atomic_json(directory / "index.json", project)
-        atomic_json(root / "index.json", dict(schema_version=3, projects=[
+        atomic_json(root / "index.json", dict(schema_version=4, projects=[
             dict(repository=project["repository"], path=str(directory.relative_to(root)))
             for directory, project in projects.items()]))
     return dict(projects=len(projects), warnings=warnings, checked_only=check)

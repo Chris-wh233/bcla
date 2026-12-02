@@ -7,6 +7,8 @@ description: "Choose acquisition for a required non-image artifact not yet valid
 
 Use as soon as an identified required non-image artifact is not already validated and available, not only after a package-not-found error. The project's own binary/distribution is also a resource. An official Dockerfile compiling it or downloading another architecture does not bypass acquisition. Missing images belong to `get-container-image`; tracked project changes belong to `building-first` after acquisition is decided.
 
+An explicit user requirement to build a deliverable from source already settles acquisition for that deliverable, not its dependencies; record it instead of searching for a stock replacement.
+
 Read [the task protocol](../../docs/task-protocol.md) for recording and resumption. No work item, resource registration or Controller permission is required.
 
 Before proposing source construction, read [source references](references/sources.md) and perform the applicable searches below. A KB miss, native-code classification, an upstream-only search or confidence that compilation is easy is not evidence that these sources lack a usable artifact. An existing source-build recipe supplies implementation guidance, not current availability evidence.

@@ -13,7 +13,7 @@ Trigger when a helper is needed, a user-supplied environment needs validation, o
 - For unknown projects, start with `lcr.loongnix.cn/library/debian:forky`, verifying its existence and architecture at use time.
 - Prefer a matching dedicated language/toolchain image when the version requirement is known.
 - Prefer `lcr.loongnix.cn/library/alpine:latest` for upstream Alpine or verified musl/static requirements. Do not force Debian when the requested variant is Alpine.
-- RPM package installation alone may admit a small Debian conversion. For substantive RPM ecosystem dependence, consider `lcr.loongnix.cn/openeuler/openeuler:24.03-LTS-SP4` and verify it.
+- Within the user-selected route, RPM installation alone may admit a small Debian conversion; do not change a requested RPM/DEB deliverable or confirmed packaging route. For substantive RPM dependence, consider `lcr.loongnix.cn/openeuler/openeuler:24.03-LTS-SP4` and verify it.
 
 For LCR tag discovery, run `python3 scripts/image_tags.py library/golang` from the plugin root, substituting the required repository. This metadata query may run on the host even when a helper exists. The script follows all HTTP Link next-page URLs, deduplicates tags and returns complete/pages/count. A large requested page size does not guarantee a complete response: LCR may cap it at 50. An equivalent registry client must also exhaust pagination. A failed or partial query is unknown availability, not evidence that an image is absent. On proxy transport failure use the main Skill's scoped retry, with `--direct` for this script.
 

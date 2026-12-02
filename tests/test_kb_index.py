@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -46,7 +47,7 @@ class VariantKnowledgeTests(unittest.TestCase):
         self.assertEqual(rebuild(self.root)["projects"], 1)
         project = self.root / "owner/project"
         index = json.loads((project / "index.json").read_text())
-        self.assertEqual(index["schema_version"], 3)
+        self.assertEqual(index["schema_version"], 4)
         self.assertEqual({(r["version"], r["variant"], r["path"]) for r in index["experiences"]},
                          {("1.0", "debian", "1.0/debian"), ("1.0", "alpine", "1.0/alpine")})
         self.assertFalse((project / "1.0/index.json").exists())
@@ -155,8 +156,127 @@ class VariantKnowledgeTests(unittest.TestCase):
             recipe["schema_version"] = 2
             recipe.pop("variant")
             self.save(path, recipe)
-        with self.assertRaisesRegex(ValueError, "Duplicate repository/version/variant"):
+        with self.assertRaisesRegex(ValueError, "Duplicate recipe identity"):
             rebuild(self.root)
+
+    def write_artifact(self, artifact_type="generic", variant="glibc", repository="https://github.com/owner/project"):
+        from kb_index import repository_directory
+        directory = self.root / repository_directory(repository) / "1.0/artifacts" / artifact_type / variant
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / "README.md").write_text("Verified source build and consumer test\n")
+        recipe = dict(producer="bcla", schema_version=4, kind="artifact", status="verified",
+                      repository=repository, requested_version="1.0", resolved_commit="abc",
+                      artifact_type=artifact_type, variant=variant, targets=["server"],
+                      compatibility=dict(architecture="loongarch64", libc="glibc", abi="LP64D"),
+                      artifacts=[dict(target="server", name="server.tar.xz", version="1.0", source="upstream source")],
+                      build=[dict(cwd="$SOURCE", command="make package", execution_id="exec-build")],
+                      tests=[dict(command="server --version", result="passed", execution_id="exec-test")],
+                      files=[dict(path="README.md", sha256=hashlib.sha256((directory / "README.md").read_bytes()).hexdigest())])
+        path = directory / "experience.json"
+        self.save(path, recipe)
+        return path, recipe
+
+    def test_typed_images_and_artifacts_coexist_and_are_indexed(self):
+        path, image = self.write_recipe("owner/project/1.0/images/debian")
+        image["schema_version"] = 4
+        self.save(path, image)
+        self.write_artifact()
+        self.write_artifact("rpm", "openeuler")
+        rebuild(self.root)
+        entries = json.loads((self.root / "owner/project/index.json").read_text())["experiences"]
+        self.assertEqual({(r["kind"], r.get("artifact_type"), r["path"]) for r in entries},
+                         {("image", None, "1.0/images/debian"),
+                          ("artifact", "generic", "1.0/artifacts/generic/glibc"),
+                          ("artifact", "rpm", "1.0/artifacts/rpm/openeuler")})
+        self.assertTrue(all("compatibility" in r for r in entries if r["kind"] == "artifact"))
+
+    def test_artifact_contract_and_layout_are_required(self):
+        path, recipe = self.write_artifact()
+        for key in ("compatibility", "artifacts", "artifact_type", "variant"):
+            with self.subTest(key=key):
+                broken = dict(recipe)
+                broken.pop(key)
+                self.save(path, broken)
+                with self.assertRaises(ValueError):
+                    rebuild(self.root)
+                self.assertFalse((self.root / "index.json").exists())
+        recipe["variant"] = "musl"
+        self.save(path, recipe)
+        with self.assertRaisesRegex(ValueError, "directory does not match"):
+            rebuild(self.root)
+
+    def test_artifact_cannot_claim_images_or_missing_targets(self):
+        path, recipe = self.write_artifact()
+        for field, value in (("images", [dict(id="image")]), ("targets", ["client"]),
+                             ("compatibility", dict(architecture="loong64", libc="glibc"))):
+            self.save(path, dict(recipe, **{field: value}))
+            with self.assertRaises(ValueError):
+                rebuild(self.root)
+
+    def test_cross_project_artifact_reference_and_no_index_on_bad_reference(self):
+        image_path, image = self.write_recipe("owner/project/1.0/images/debian")
+        image["schema_version"] = 4
+        path, artifact = self.write_artifact(repository="https://github.com/other/library")
+        image["dependencies"] = [dict(kind="artifact", recipe=os.path.relpath(path.parent, image_path.parent))]
+        self.save(image_path, image)
+        rebuild(self.root, check=True)
+        image["dependencies"][0]["recipe"] = "../../../../missing"
+        self.save(image_path, image)
+        with self.assertRaisesRegex(ValueError, "missing or escaping"):
+            rebuild(self.root)
+        self.assertFalse((self.root / "index.json").exists())
+        image["dependencies"][0]["recipe"] = str(path.parent)
+        self.save(image_path, image)
+        with self.assertRaisesRegex(ValueError, "missing or escaping"):
+            rebuild(self.root)
+
+    def test_reference_kind_and_cycles(self):
+        first, one = self.write_artifact()
+        second, two = self.write_artifact("rpm", "debian")
+        one["dependencies"] = [dict(recipe=os.path.relpath(second.parent, first.parent), kind="image")]
+        self.save(first, one)
+        with self.assertRaisesRegex(ValueError, "kind mismatch"):
+            rebuild(self.root)
+        one["dependencies"][0]["kind"] = "artifact"
+        two["dependencies"] = [dict(recipe=os.path.relpath(first.parent, second.parent))]
+        self.save(first, one)
+        self.save(second, two)
+        with self.assertRaisesRegex(ValueError, "Cyclic"):
+            rebuild(self.root)
+
+    def test_legacy_dependency_context_still_supported_in_typed_image(self):
+        path, recipe = self.write_recipe("owner/project/1.0/images/debian")
+        recipe["schema_version"] = 4
+        self.save(path, recipe)
+        directory = path.parent / "dependencies/module"
+        directory.mkdir(parents=True)
+        (directory / "README.md").write_text("only built inside parent\n")
+        dependency = dict(recipe, kind="dependency", artifacts=[dict(name="embedded module")],
+                          files=[dict(path="README.md", sha256=hashlib.sha256((directory / "README.md").read_bytes()).hexdigest())])
+        dependency.pop("images")
+        dependency.pop("variant")
+        self.save(directory / "experience.json", dependency)
+        recipe["dependencies"] = [dict(kind="dependency", recipe="dependencies/module")]
+        self.save(path, recipe)
+        rebuild(self.root)
+        entries = json.loads((self.root / "owner/project/index.json").read_text())["experiences"]
+        self.assertEqual(len(entries), 1)
+
+    def test_native_bundle_may_include_independent_companions(self):
+        path, recipe = self.write_artifact("jni", "glibc")
+        recipe["artifacts"].append(dict(target="java", name="bridge.jar", version="1.0",
+                                         source="same source build", architecture="independent"))
+        recipe["targets"].append("java")
+        self.save(path, recipe)
+        rebuild(self.root, check=True)
+
+    def test_malformed_reference_container_fails_without_index(self):
+        path, recipe = self.write_artifact()
+        for value in (None, {"recipe": "missing"}, [dict(recipe=42)]):
+            self.save(path, dict(recipe, dependencies=value))
+            with self.assertRaises(ValueError):
+                rebuild(self.root)
+            self.assertFalse((self.root / "index.json").exists())
 
 
 if __name__ == "__main__":
