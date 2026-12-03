@@ -41,6 +41,8 @@ Skills 负责镜像选择、依赖获取、源码适配、网络配置和经验�
 
 卸载会保留任务记录、workspace、日志、知识库和本地安装包。
 
+安装和卸载会使用 `file` 检查 PATH 中的 `codex`，拒绝脚本包装器；没有 `file` 时请手动确认并输入 y/n。若需指定真实二进制目录，使用 `PATH=/path/to/codex:$PATH ./install.sh` 或对应的 `./uninstall.sh`。帮助及 `--prepare-only` 无需检查 Codex。
+
 ## 远端构建
 
 根目录的安装脚本(install.sh)让 Codex 在本机管理 BCLA 任务。需要控制另一台 LoongArch64 机器时，使用 [BCLA Remote](remote/README.md)：在远端部署常驻服务容器，在所需会话中指定 SSH 连接，让模型读取远端操作说明并调用远端 BCLA。无需替换本机插件，其它会话仍可使用本机或不同远端。

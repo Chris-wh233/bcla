@@ -18,9 +18,9 @@ for argument in "$@"; do
         --prepare-only|--help|-h) needs_codex=false ;;
     esac
 done
-if "$needs_codex" && ! command -v codex >/dev/null 2>&1; then
-    printf '%s\n' 'Error: codex is not in PATH. Install the Codex CLI with plugin support first.' >&2
-    exit 1
+if "$needs_codex"; then
+    source "$plugin_root/scripts/check_codex.sh"
+    check_codex install
 fi
 
 exec python3 "$plugin_root/scripts/install.py" "$@"

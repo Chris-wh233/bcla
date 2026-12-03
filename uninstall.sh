@@ -13,10 +13,9 @@ if [[ $# -ne 0 ]]; then
     printf '%s\n' 'Error: unexpected arguments. Use --help for usage.' >&2
     exit 2
 fi
-if ! command -v codex >/dev/null 2>&1; then
-    printf '%s\n' 'Error: codex is not in PATH. Use the Codex CLI with plugin support.' >&2
-    exit 1
-fi
+plugin_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+source "$plugin_root/scripts/check_codex.sh"
+check_codex uninstall
 
 codex plugin remove bcla@bcla-local
 printf '%s\n' \
