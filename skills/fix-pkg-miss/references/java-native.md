@@ -25,7 +25,7 @@ Defaults are depth 8, nested member 128 MiB, inspected payload 512 MiB and 10000
 
 ## Verify and record
 
-Rescan changed archives and verify the consumer loads the intended dependency. Test application startup and the affected native feature, then run the normal final-image smoke tests. State any untested native paths; file replacement or `java -version` alone is not verification.
+Rescan changed archives and verify the consumer loads the intended dependency. Test application startup and the affected native feature, then apply the task's acceptance checks: final-image smoke tests for image tasks, or the requested artifact's consumer tests for standalone artifact tasks. State any untested native paths; file replacement or `java -version` alone is not verification.
 
 Save distribution identity/source, scan coverage/execution, original and replacement Maven coordinates/URLs, destination paths, actual replacement steps and consumer tests in existing `resources`/`decisions`. Keep the verified post-replacement distribution available for export.
 

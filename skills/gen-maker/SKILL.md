@@ -7,6 +7,8 @@ description: On user request, export a SUCCEEDED BCLA image task into a flat, po
 
 Produce a standalone build context from the selected BCLA task's actual successful path. Preserve its versions, LoongArch adaptations, features, image relationships, and runtime behavior. This exports a project; it does not generate a knowledge-base recipe or resume the original build.
 
+If installed, apply the sibling `no-extra-checksums` Skill during export and reporting. Its absence does not block export.
+
 ## Select task and destination
 
 Run on a user request to export a build project, including natural language routed here by BCLA. Do not automatically export at build completion. Use `@BCLA $bcla:gen-maker`, optionally with a task ID and output directory.
@@ -29,13 +31,13 @@ Export file assembly, evidence reads, artifact transfer, safe local preparation 
 
 ## Decide what belongs in the project
 
-Read [Dockerfile guidelines](../../docs/dockerfile-guidelines.md). Compare the recorded upstream/user baseline, accepted Dockerfile and export; retain stage structure and formatting, including justified download-for-compile substitutions. If no reference is available, skip style comparison rather than inventing a template. Make only necessary provenance, flat-path and build-argument changes; report unexplained substantial differences instead of silently rewriting the accepted build.
+Read [Dockerfile guidelines](../../docs/dockerfile-guidelines.md). Compare the recorded upstream/user baseline, accepted Dockerfile and export; retain stage structure and formatting, including justified download-for-compile substitutions. If no reference is available, skip style comparison and explain the limitation rather than inventing a template. Make only necessary provenance, flat-path and build-argument changes; report unexplained substantial differences instead of silently rewriting the accepted build.
 
 Actual task provenance determines handling; size, filename and cache location do not.
 
 | Input actually needed by a Dockerfile | Placement |
 | --- | --- |
-| Java distribution with dependencies replaced during the task (exception to download rules below) | Bundle the verified final distribution and COPY/ADD locally; omit the original distribution and replacement inputs/scripts/steps. Replacement history stays in task records and experience. |
+| Java distribution with dependencies replaced during the task (exception to download rules below) | Bundle the verified final distribution and COPY/ADD locally, preserving normal extraction/runtime setup; omit the original distribution and replacement inputs/scripts/steps. Replacement history stays in task records and experience. |
 | Artifact actually downloaded from authoritative upstream or configured fix-pkg-miss sources | Download inside the corresponding Dockerfile stage from the exact recorded source, even if the accepted task used local COPY. Do not bundle its cached copy. |
 | Compatible system package installed during the accepted build | Preserve the verified package-install route and required package setup. |
 | Artifact built separately during this task, including local CI or user-generated x86 frontend output | Bundle the accepted output and COPY locally, regardless of size or whether a different release is now available. Do not recreate its generation chain. |
@@ -45,8 +47,8 @@ Actual task provenance determines handling; size, filename and cache location do
 - A separately built `.jar`, archive, library, or executable follows its actual production history; filename extension alone cannot determine placement. Do not replace it with an upstream download or a new unverified source build.
 - Include accepted task-authored small scripts/configuration with their actual origin when no upstream original exists; do not invent an upstream baseline or patch for an originally local file.
 - Copy accepted task-built or externally generated outputs from workspace/artifact locations or recover the exact consumed bytes from the recorded build environment/image if needed. Preserve executable modes, symlinks, and required companion files. A local archive may preserve directory-shaped payloads, paths/modes/links and original install locations. Keep provenance in task evidence/delivery; do not fabricate a download URL.
-- Use versioned releases or commit-pinned raw/source URLs. Verify new URLs refer to the correct artifact and target architecture. Do not upload native outputs to create a download route.
-- Apply [no-extra-checksums](../no-extra-checksums/SKILL.md): keep only applicable upstream Dockerfile/user-required checks, not discretionary task-added checks. Ensure required download tools exist in the corresponding stage with minimal changes. Never bake local proxy addresses or credentials into files.
+- Use versioned releases or commit-pinned raw/source URLs. Verify new URLs refer to the correct artifact and target architecture. If the recorded source requires unavailable credentials, has expired or cannot be identified, report the gap; do not relabel a download as task-built or upload native outputs to create a download route.
+- Ensure required download tools exist in the corresponding stage with minimal changes. Never bake local proxy addresses or credentials into files.
 - When the Dockerfile compiles the project from a local source tree, a pinned upstream source download in its build stage can replace that tree if it preserves the accepted build, including source patches. Do not remove native compilation merely to make the directory look flat.
 
 ## Lay out the project
@@ -81,7 +83,7 @@ Give task ID/evidence revision, host requirements, commands, image/tag mapping, 
 ## Validate and deliver
 
 - Inspect every local `COPY`/`ADD` and other context input after renaming. Check file modes and required paths; no dependency may resolve outside the exported project. For necessary local `ADD` archives, preserve their extraction semantics.
-- Account for each shipped file as a direct/transitive build input or required license. Check unused/missing inputs, checksum-policy compliance and minimal style/structural differences against the baseline and accepted Dockerfile. Do not create a manifest merely to perform this check.
+- Account for each shipped file as a direct/transitive build input or required license. Check unused/missing inputs, applicable optional policies and minimal style/structural differences against the baseline and accepted Dockerfile. Do not create a manifest merely to perform this check.
 - Verify remote-download substitutions preserve version, architecture, destination, extraction, permissions and applicable upstream/user-required checks. Check all final targets and qualifying intermediate projects are present, with collision-free versioned/latest tags.
 - Run safe local preparation when present; compare patched outputs with the accepted versions. Check that rebuilding from the baseline and repeating preparation work. Inspect `make -n image`, `make -n push`, and `make -n push LATEST=true` for each independent project without invoking Docker or recursive Make side effects. A dry run is not a build or a push test.
 - Project generation alone does not authorize a real build or push test. If the user requests an actual build, test the exported context under that authorization. Never infer registry publication from the existence of a `push` target.

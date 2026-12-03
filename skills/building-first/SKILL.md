@@ -16,16 +16,16 @@ This Skill chooses how to adapt, not whether to compile an artifact. Before intr
 
 Missing external non-image resources belong to `fix-pkg-miss`. Missing base/helper images belong to `get-container-image`. Apply their accepted resolutions when they require changing tracked files; do not duplicate their searches.
 
-Dockerfile adaptation requires an actual official or user-supplied source, recorded with repository/URL, commit and path. Modify that file or a clearly derived copy. Never synthesize a new replacement to avoid finding the official file. Reinspect FROM and required inputs after changes; no tool permissions or work-item reset are needed.
+Dockerfile adaptation requires an actual official or user-supplied source, recorded with repository/URL, commit and path. Modify that file or a clearly derived copy. Never synthesize a new replacement to avoid finding the official file. Reinspect FROM and required inputs after changes.
 
-Read [Dockerfile guidelines](../../docs/dockerfile-guidelines.md) for Dockerfile changes. Preserve upstream stage structure and formatting. A verified prebuilt artifact may replace compilation inside the existing stage; preserve its output interface and remove obsolete compile-only inputs. Record evidence for necessary larger changes. Build/test the exact final Dockerfile after cleanup and before accepting it.
+For Dockerfile changes, follow [Dockerfile guidelines](../../docs/dockerfile-guidelines.md) for stage/style preservation, verified prebuilt substitutions and validation of the exact final file.
 
 Disable an optional component only when it is outside the user's requirements, demonstrably optional, and omission preserves basic functionality. Record the omission and its test evidence in the final result and experience.
 
 When equivalent errors repeat, patches are repeatedly reverted, or new dependencies/unrelated adaptations accumulate, reassess. Change route only with a concrete simpler alternative satisfying the same targets. If no viable small adaptation remains, pause with reasons and the artifact/input that would permit continuation. Do not persist because of sunk effort.
 
-Record accepted changes and execution references at milestones. Keep failed hypotheses in events, not in final recipes. Network transport failures follow the main Skill's proxy-aware retry; they are not evidence for source patches.
+At milestones, record the affected artifact, hypothesis, issue, accepted changes and validation/execution references in the checkpoint and decisions. Keep failed hypotheses in events, not final recipes. Network transport failures follow the main Skill's proxy-aware retry; they are not evidence for source patches.
 
-Record the hypothesis, issue and validation in the checkpoint and decisions, identifying the affected artifact. New missing inputs trigger the corresponding Skill and resource assessment. Reassess the parent route when adaptation introduces another toolchain or replaces a compiler/plugin. A substitution must preserve expected generated content and runtime behavior, with appropriate tests; a successful build alone is insufficient.
+New missing inputs trigger the corresponding Skill and resource assessment. Reassess the parent route when adaptation introduces another toolchain or replaces a compiler/plugin. A substitution must preserve expected generated content and runtime behavior, with appropriate tests; a successful build alone is insufficient.
 
 Save exact patches/configuration actually used by successful artifact generation before undoing temporary changes. Link them to the producing execution and artifact. Do not discard necessary reproduction steps just because the final workspace is restored. When returning to the consumer, record consumer verification separately from the producer's own checks.

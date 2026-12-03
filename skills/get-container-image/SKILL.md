@@ -32,7 +32,7 @@ For every Dockerfile, inspect all stages with a proper parser/build frontend whe
 4. For newly created helpers call `environment_bootstrap`, then poll and inspect its actual result. It installs git, ca-certificates, curl and docker-cli; apt/apk helpers also receive ripgrep. Do not install a Docker daemon, compose or buildx by default. Missing baseline support is an environment problem, not a missing project artifact.
 5. Verify required tool versions, workspace access and `docker version` server access when needed. A created container is not proof that bootstrap succeeded. Reuse compatible helpers; choose a distinct name/image for incompatible requirements.
 
-All actual project commands run in helpers. Tools impose no phase restrictions, so inspection is always possible after a Dockerfile edit. A user-supplied running container can be adopted if it mounts the task workspace identically; do not bootstrap or modify its system configuration without user intent. Otherwise explain the required mount or create a helper from the user-specified image with agreement.
+All actual project commands run in helpers. A user-supplied running container can be adopted if it mounts the task workspace identically; do not bootstrap or modify its system configuration without user intent. Otherwise explain the required mount or create a helper from the user-specified image with agreement.
 
 Docker socket builds use the host daemon. Bind mount source paths in sibling containers must be host-visible absolute workspace paths, not helper-only directories. Keep target build contexts under the task workspace. Final-image smoke containers use clean environments and do not receive the helper socket or overlays.
 

@@ -9,7 +9,7 @@ Use as soon as an identified required non-image artifact is not already validate
 
 An explicit user requirement to build a deliverable from source already settles acquisition for that deliverable, not its dependencies; record it instead of searching for a stock replacement.
 
-Read [the task protocol](../../docs/task-protocol.md) for recording and resumption. No work item, resource registration or Controller permission is required.
+Read [the task protocol](../../docs/task-protocol.md) for recording and resumption.
 
 Before proposing source construction, read [source references](references/sources.md) and perform the applicable searches below. A KB miss, native-code classification, an upstream-only search or confidence that compilation is easy is not evidence that these sources lack a usable artifact. An existing source-build recipe supplies implementation guidance, not current availability evidence.
 
@@ -31,13 +31,13 @@ Search in this order, recording URLs, results and why an inapplicable source was
 4. Project ecosystem repositories, existing cross-architecture reusable outputs, and project-permitted compatible versions.
 5. Authoritative upstream Release/download artifacts, last.
 
-Stop searching when a candidate is validated for the real consumer; do not exhaust lower-priority sources needlessly. Before source fallback, account for each applicable preceding source and CI, distinguishing checked-and-absent, verified-incompatible, not-applicable and unreachable. Do not label an unqueried source absent. Persist the acquisition conclusion and cite execution or lookup evidence before compilation; the existing checkpoint is sufficient, without graph construction or a new registration tool.
+Stop searching when a candidate is validated for the real consumer; do not exhaust lower-priority sources needlessly. Before source fallback, account for each applicable preceding source and CI, distinguishing checked-and-absent, verified-incompatible, not-applicable and unreachable. Do not label an unqueried source absent. Persist the acquisition conclusion with execution or lookup evidence in the checkpoint before compilation.
 
 Record whether each accepted output was downloaded, installed as a package, built inside a Dockerfile stage, built separately during the task, or supplied after external generation. Keep exact remote URLs/package identity or producing execution and consumer paths in existing resources. For Dockerfile changes, apply [Dockerfile guidelines](../../docs/dockerfile-guidelines.md): verified prebuilt outputs may replace compilation inside an existing stage without discarding that stage. This provenance also determines gen-maker download versus COPY behavior; a local cache path does not change a downloaded artifact's origin.
 
 A fetch timeout is not "no matching release". Apply the main Skill's one-shot direct retry before recording a network blocker. Do not silently skip a required source and build from source. A source archive is not a prebuilt distribution package.
 
-Validate candidate identity, version, format, architecture/libc, contents, provenance and real-consumer behavior. Follow [no-extra-checksums](../no-extra-checksums/SKILL.md); published hashes alone do not require extra verification.
+Validate candidate identity, version, format, architecture/libc, contents, provenance and real-consumer behavior.
 
 If a real integration fails because of the candidate, record its URL/version and rejection evidence, then try another independent source. Do not keep repackaging or patching that candidate. An unrelated project failure does not reject a good resource.
 
@@ -52,7 +52,7 @@ Read `goal.options.release_ci_mode`, default `manual`:
 - `manual`: save `WAITING_FOR_USER` with CI repository, exact version, expected output and validation. Tell the user how to produce it. On return, validate the supplied artifact or record that this CI cannot produce the requested version and move to source fallback.
 - `auto`: inspect and fetch the CI into an isolated workspace, then invoke its `scripts/build_in_docker.sh` with the expected version. The host-side wrapper is permitted solely to orchestrate container builds; inspect its paths and arguments first. It must not compile/install dependencies on the host. Validate `dists/` contents. A failed CI candidate is rejected, not repeatedly repaired.
 
-Do not trigger remote workflows or publish releases. CI mode is a task preference, not a code-enforced gate.
+Do not trigger remote workflows or publish releases.
 
 Manual CI waiting applies to the needed artifact even when it is native; it does not require proving architecture independence. However, if its parent has already been assigned to external generation, the native child is no longer needed for that route: wait for the parent output, not for its abandoned generator's CI.
 
@@ -74,7 +74,7 @@ Frontend files are not automatically external: simple, demonstrably compatible g
 
 Native feasibility is provisional. Record what would invalidate it (for example, an unavailable generator plugin requiring a compiler port). At that point compare routes for the parent output again; do not confuse the generator's architecture with the output's. A native toolchain replacement needs output-equivalence evidence, not just a passing install command.
 
-For a justified source fallback, use the authoritative revision in a separate dependency workspace and compatible helper. Build, inspect the output and test it in the original consumer. Preserve only required patches. Additional missing resources follow these same rules; record concise facts rather than creating a dependency state machine.
+For a justified source fallback, use the authoritative revision in a separate dependency workspace and compatible helper. Build, inspect the output and test it in the original consumer. Preserve only required patches. Apply these same acquisition rules to additional missing resources.
 
 ## Record and return
 

@@ -8,9 +8,7 @@ All tools are supplied by `bcla`. They store facts or run commands and never sel
 
 Use `task_open(action=create, goal={...}, session_id=...)` to create. Include kind (`image` or `artifact`), repository, requested version, target names, selected packaging route and compatibility constraints; resolve commit when fetched. Artifact targets describe formats/files and required behavior, not a mandatory final image. Older goals without kind are interpreted from recorded requests (historical image tasks stay images). Options may include `release_ci_mode` (manual/auto, default manual) and `kb_publication` (local-commit/push-main, default local-commit). Omit unknown session identity rather than guessing.
 
-Use `task_open(action=get, task_id=...)` for the current record. `task_open(action=list)` uses MCP thread metadata when supplied; otherwise it returns all tasks. Never assume a listed task belongs to the current conversation without matching evidence.
-
-For `gen-maker` image-task export only, an explicit task ID takes precedence; otherwise select the current conversation's most recently created task after confirming session ownership. Listing order is creation order (newest first), not last-update order. Do not substitute the newest global or newest successful task. Require the selected task to be an image task and SUCCEEDED with consistent evidence; exporting does not change task status. File assembly and static checks may run on the host outside the original workspace; actual builds/tests retain the helper-container rule.
+Use `task_open(action=get, task_id=...)` for the current record. `task_open(action=list)` uses explicit session_id or supplied MCP thread metadata; otherwise it returns all tasks. Listing order is creation order (newest first), not last-update order. Never assume a listed task belongs to the current conversation without matching evidence. Task selection follows the invoking Skill.
 
 `task_checkpoint(task_id, expected_revision, changes, note)` is an atomic compare-and-save. Top-level fields replace previous values, except `execution_reviews` merges named reviews. Arrays replace previous values, not append. Reread and merge after REVISION_CONFLICT; do not blindly replay stale arrays.
 
@@ -30,7 +28,7 @@ Writable fields:
 
 Goal changes require an explanatory note; reserve them for factual clarification or explicit user revisions. The store cannot verify user intent. Current progress and next action belong in checkpoint, choices in decisions, and resource acquisition/verification in resources.
 
-No status transition requires dependency completion. A wait only requires its four descriptive fields. On valid resumption set status ACTIVE and waiting null together. Task status does not stop running processes; inspect and intentionally stop obsolete work before pausing if necessary. SUCCEEDED is the model's recorded conclusion, not a tool-certified state.
+A WAITING_FOR_USER record requires all four waiting fields above. On valid resumption set status ACTIVE and waiting null together. Task status does not stop running processes; inspect and intentionally stop obsolete work before pausing if necessary. SUCCEEDED is the model's recorded conclusion, not a tool-certified state.
 
 If storage fails, report the failure and preserve the intended checkpoint in the response. Do not change technical routes because recording them failed.
 
@@ -64,8 +62,8 @@ Use task_file(action=save, name, content) for exact UTF-8 final Dockerfiles, pat
 
 Before success, capture files actually used by the successful build, not a reconstructed approximation. Preserve exact workspace content when copying text. Record successful commands, test evidence and image IDs. gen-experience uses these facts and refuses to invent absent evidence.
 
-For image targets, record effective runtime base reference, known digest, family and libc, resolving build arguments and stage inheritance. For artifacts, record accepted output paths, versions, formats, architecture/libc/ABI, producing commands and consumer tests. Helper identity is separate from target compatibility. These existing result/resources fields support schema 4 [image and artifact recipes](knowledge-layout.md); no new runtime gate or automatic KB migration is added.
+For image targets, record effective runtime base reference, known digest, family and libc, resolving build arguments and stage inheritance. For artifacts, record accepted output paths, versions, formats, architecture/libc/ABI, producing commands and consumer tests. Helper identity is separate from target compatibility. These result/resources fields support schema 4 [image and artifact recipes](knowledge-layout.md).
 
 Temporary generator changes must be saved before restoration if their outputs are accepted. Reference exact patch/config, producing execution, input commit and artifact in resources; include accepted file and execution references in the final result. A later clean checkout is not reproduction evidence. Before clearing waiting, validate the actual supplied artifact and save that evidence in resources, then return to its consumer. Persistence only checks record structure; these technical judgments belong to the model and Skills.
 
-Data live at BCLA_HOME (default ~/.local/share/bcla). records.sqlite3 transactionally stores tasks/events/environments/executions; tasks/<id>/ contains workspace, accepted files, logs and a runtime lock. SQLite is an implementation detail for atomic persistence; it contains no work-item scheduler or dependency state machine. Retain the database and task directories together for backup.
+Data live at BCLA_HOME (default ~/.local/share/bcla). records.sqlite3 transactionally stores tasks/events/environments/executions; tasks/<id>/ contains workspace, accepted files, logs and a runtime lock. Retain the database and task directories together for backup.

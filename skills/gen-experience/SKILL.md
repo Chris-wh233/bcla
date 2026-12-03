@@ -7,6 +7,8 @@ description: "On explicit user request, generate verified image or artifact reci
 
 Run only on explicit request for an unambiguously selected `SUCCEEDED` task. Read result, resources, decisions, accepted files and successful execution/test evidence. The store records success; it does not certify it. Recover missing evidence only from actual matching files, commits or logs, not conversation or guessed commands. Report gaps without changing task status.
 
+If installed, apply the sibling `no-extra-checksums` Skill during generation and reporting. Its absence does not block generation; internal `files.sha256` metadata remains required by the recipe format.
+
 Read [recipe format](references/recipe.md) and [knowledge layout](../../docs/knowledge-layout.md). Distinguish root deliverables from inputs and verify what was actually produced:
 
 - Image deliverables generate `kind: image` recipes grouped by actual final runtime family, with accepted Dockerfiles, immutable image identities and smoke/consumer tests. Resolve real build arguments and stage ancestry; do not use helper identity as runtime family.
@@ -21,7 +23,7 @@ Generate schema 4 recipes in the shared layout: `<project>/<version>/images/<fam
 
 Save final effective commands, nonsecret environment, exact build definitions, retained patches, consumed resource provenance and passing tests. Include temporary modifications actually used before restoration. Exclude abandoned routes, unused inputs, regional proxies and ephemeral container identifiers. Record Java dependency replacements with original/replacement coordinates, sources, paths, actual preparation and consumer tests.
 
-Apply [no-extra-checksums](../no-extra-checksums/SKILL.md); keep internal files.sha256 metadata, not added build checks. README explains prepared inputs, producer and consumer flows, working directories, variables, actual commands and validation limits. Artifact recipes need not contain Dockerfiles; image recipes keep actual image assembly and referenced producer instructions. No empty adaptation files or fabricated verification.
+README explains prepared inputs, producer and consumer flows, working directories, variables, actual commands and validation limits. Artifact recipes need not contain Dockerfiles; image recipes keep actual image assembly and referenced producer instructions. No empty adaptation files or fabricated verification.
 
 Validate with `python3 scripts/kb_index.py <checkout> --check`, then rebuild indexes without `--check`. Check relative recipe references, kind and compatibility yourself as well as structural validation. Stage only intended recipes/indexes and commit locally on main. Missing Git identity leaves files intact with a clear report. Push only under explicit authorization or `goal.options.kb_publication=push-main`, never force-push. Network failure may leave a validated staging bundle.
 
