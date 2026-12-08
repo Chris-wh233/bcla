@@ -207,7 +207,28 @@ def validate_references(root, recipes):
         visit(path)
 
 
-def rebuild(root, check=False):
+def validate_documents(root, recipes, directories):
+    for directory in directories:
+        relative = Path(directory)
+        path = (root / relative / "experience.json").resolve()
+        if relative.is_absolute() or not path.is_relative_to(root) or path not in recipes:
+            raise ValueError(f"Missing or escaping documentation recipe: {directory}")
+        recipe = recipes[path]
+        if recipe.get("schema_version") != 4 or recipe.get("producer") != "bcla":
+            raise ValueError(f"Documentation check requires a BCLA schema 4 recipe: {directory}")
+        registered = {entry["path"] for entry in recipe["files"]}
+        for name in ("README.md", "recipe.md"):
+            if name not in registered:
+                raise ValueError(f"{directory}: {name} must be registered in files")
+            try:
+                content = (path.parent / name).read_text(encoding="utf-8")
+            except (OSError, UnicodeError) as error:
+                raise ValueError(f"{directory}: cannot read {name} as UTF-8") from error
+            if not content.strip():
+                raise ValueError(f"{directory}: {name} must not be empty")
+
+
+def rebuild(root, check=False, documentation_paths=()):
     root = Path(root).resolve()
     if not root.is_dir():
         raise ValueError("Knowledge checkout does not exist")
@@ -252,6 +273,7 @@ def rebuild(root, check=False):
     if errors:
         raise ValueError("\n".join(errors))
     validate_references(root, recipes)
+    validate_documents(root, recipes, documentation_paths)
     if not check:
         for directory, project in projects.items():
             atomic_json(directory / "index.json", project)
@@ -265,8 +287,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("checkout")
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--check-docs", action="append", default=[], metavar="RECIPE_DIRECTORY",
+                        help="Check registered README.md and recipe.md for a checkout-relative recipe; repeat as needed")
     args = parser.parse_args()
     try:
-        print(json.dumps(rebuild(args.checkout, args.check), ensure_ascii=False, indent=2))
+        print(json.dumps(rebuild(args.checkout, args.check, args.check_docs), ensure_ascii=False, indent=2))
     except ValueError as error:
         parser.exit(1, str(error) + "\n")

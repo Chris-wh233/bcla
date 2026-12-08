@@ -29,3 +29,5 @@ At milestones, record the affected artifact, hypothesis, issue, accepted changes
 New missing inputs trigger the corresponding Skill and resource assessment. Reassess the parent route when adaptation introduces another toolchain or replaces a compiler/plugin. A substitution must preserve expected generated content and runtime behavior, with appropriate tests; a successful build alone is insufficient.
 
 Save exact patches/configuration actually used by successful artifact generation before undoing temporary changes. Link them to the producing execution and artifact. Do not discard necessary reproduction steps just because the final workspace is restored. When returning to the consumer, record consumer verification separately from the producer's own checks.
+
+For each retained LoongArch-specific patch or extra flag, record the compatibility issue it solves, where it applies and its required inputs. Preserve consumed generated-file changes and temporary scripts as evidence for the actual build.

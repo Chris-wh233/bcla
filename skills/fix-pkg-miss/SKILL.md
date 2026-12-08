@@ -79,3 +79,5 @@ For a justified source fallback, use the authoritative revision in a separate de
 ## Record and return
 
 Update `resources` with searches, accepted/rejected candidates, source revision, produced output and execution references. Keep current choices in `decisions` and the next action in `checkpoint`. Reconcile finished commands using `execution_reviews`. For external generation, save expected input, reason, validation and resume point in `waiting`; preserve it until the supplied path is actually validated. Hand tracked-file changes to `building-first`, resume the original consumer and record its actual consuming test; producing the dependency alone does not prove integration.
+
+For accepted source-built or prepared outputs, preserve the required setup, effective inputs/modifications, output locations and consumer interface. Keep candidate-search history in task records; reusable experience describes only the accepted resource path. Missing independent reproduction context must remain explicit.

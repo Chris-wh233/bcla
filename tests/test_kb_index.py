@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -277,6 +278,58 @@ class VariantKnowledgeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 rebuild(self.root)
             self.assertFalse((self.root / "index.json").exists())
+
+    def add_documents(self, path, recipe):
+        for name, content in (("README.md", "# 构建指南\n\n按 recipe.md 中的环境准备并构建。\n"),
+                              ("recipe.md", "# Build recipe\n\nInputs, build steps and validation use the recorded producer context.\n")):
+            (path.parent / name).write_text(content, encoding="utf-8")
+            recipe["files"] = [entry for entry in recipe["files"] if entry["path"] != name]
+            recipe["files"].append(dict(path=name, sha256=hashlib.sha256(content.encode()).hexdigest()))
+        self.save(path, recipe)
+
+    def test_document_checks_are_explicit_and_scoped(self):
+        path, recipe = self.write_artifact()
+        self.write_recipe()
+        rebuild(self.root, check=True)
+        with self.assertRaisesRegex(ValueError, "recipe.md must be registered"):
+            rebuild(self.root, documentation_paths=[path.parent.relative_to(self.root)])
+        self.assertFalse((self.root / "index.json").exists())
+        self.add_documents(path, recipe)
+        rebuild(self.root, documentation_paths=[path.parent.relative_to(self.root)])
+        self.assertTrue((self.root / "index.json").is_file())
+
+    def test_document_checks_reject_empty_or_non_utf8_content(self):
+        path, recipe = self.write_artifact()
+        self.add_documents(path, recipe)
+        for content in (b" \n", b"\xff\xfe"):
+            (path.parent / "recipe.md").write_bytes(content)
+            next(entry for entry in recipe["files"] if entry["path"] == "recipe.md")["sha256"] = hashlib.sha256(content).hexdigest()
+            self.save(path, recipe)
+            with self.assertRaisesRegex(ValueError, "must not be empty|UTF-8"):
+                rebuild(self.root, documentation_paths=[path.parent.relative_to(self.root)])
+            self.assertFalse((self.root / "index.json").exists())
+
+    def test_document_check_paths_cannot_escape_or_select_missing_recipes(self):
+        path, recipe = self.write_artifact()
+        self.add_documents(path, recipe)
+        for directory in (path.parent, "../outside", "owner/missing"):
+            with self.subTest(directory=directory):
+                with self.assertRaisesRegex(ValueError, "Missing or escaping documentation recipe"):
+                    rebuild(self.root, documentation_paths=[directory])
+                self.assertFalse((self.root / "index.json").exists())
+
+    def test_document_check_cli_accepts_multiple_recipe_directories(self):
+        paths = []
+        for artifact_type in ("generic", "rpm"):
+            path, recipe = self.write_artifact(artifact_type)
+            self.add_documents(path, recipe)
+            paths.extend(["--check-docs", str(path.parent.relative_to(self.root))])
+        script = Path(__file__).resolve().parents[1] / "scripts/kb_index.py"
+        result = subprocess.run([sys.executable, str(script), str(self.root), "--check", *paths],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(json.loads(result.stdout)["checked_only"])
+        self.assertFalse((self.root / "index.json").exists())
 
 
 if __name__ == "__main__":

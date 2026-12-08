@@ -105,6 +105,8 @@ Save final text build definitions and retained patches with `task_file(action=sa
 
 Capture every modification actually used to produce an accepted artifact, including temporary generator/config changes, before restoring the source. Keep exact applied patch/config and its successful execution reference. A clean final Git diff cannot establish that the unmodified source produced the output. Final result should reference accepted resource, file and execution evidence, not copy the complete failed-attempt history.
 
+Preserve required setup, path variables, input/output and consumer relationships, plus concise reasons for LoongArch-specific changes. Record actual production tests and any fresh-workspace reproduction separately so experience generation can explain the effective build without reconstructing it from conversation.
+
 After success, remind the user: `可使用 @BCLA $bcla:gen-experience 为本任务生成构建经验。` Never generate or publish experience automatically.
 
 ## Delegation
