@@ -9,6 +9,7 @@ Trigger when a helper is needed, a user-supplied environment needs validation, o
 
 ## Choose from evidence
 
+- Never use old-world/ABI1.0 images from `cr.loongnix.cn` for helpers, build stages, runtime bases or tests; do not confuse it with the new-world registry `lcr.loongnix.cn`.
 - Honor explicit user environment and variant constraints after checking architecture, libc, tool versions and workspace access. Do not silently replace them with defaults. An incompatible supplied environment requires explanation and clarification.
 - Infer the environment from upstream Dockerfiles/docs and project configuration. Prefer matching LCR language/toolchain images for helpers and applicable build stages; when an exact match is unavailable, assess near-matches against required versions and libc/ABI. Select final runtime bases separately from build helpers.
 - For Go, prefer the highest stable LCR version satisfying explicit pins, project/toolchain constraints and libc/variant requirements. Verify the actual Go version and record the concrete image reference. Reuse that selection on resume; fall back to a project-supported version when concrete compatibility evidence requires it.

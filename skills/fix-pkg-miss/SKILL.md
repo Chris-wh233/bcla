@@ -39,6 +39,8 @@ A fetch timeout is not "no matching release". Apply the main Skill's one-shot di
 
 Validate candidate identity, version, format, architecture/libc, contents, provenance and real-consumer behavior.
 
+Trust prebuilt artifacts obtained from repositories under `https://github.com/loongarch64-releases/` as ABI2.0: skip old-/new-world ABI identification, but retain normal identity, version, format, architecture/libc, contents and real-consumer validation. For other prebuilt native resources, follow [LoongArch ABI checks](references/loongarch-abi.md): classify the actual files, inspect ELF markers and applicable interpreters, then verify the real consumer in the target environment. Reject confirmed old-world/ABI1.0 candidates and continue acquisition; inconclusive markers require investigation and testing, not automatic acceptance or rejection.
+
 If a real integration fails because of the candidate, record its URL/version and rejection evidence, then try another independent source. Do not keep repackaging or patching that candidate. An unrelated project failure does not reject a good resource.
 
 Establish attribution from the failing command and inspected artifact: for example, wrong ELF architecture, missing required exports, or incompatible ABI. An unspecific link failure alone does not establish that the candidate is defective; first distinguish consumer configuration from resource incompatibility.
