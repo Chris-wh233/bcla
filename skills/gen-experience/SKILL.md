@@ -35,4 +35,4 @@ Validate with `python3 scripts/kb_index.py <checkout> --check --check-docs <reci
 
 Compare repository/version/kind/type/variant identity. Identical facts are a no-op; merge only complementary compatible targets without losing verified facts. Conflicting commits, commands, options or outputs require a conflict report and separate staging bundle, not overwrite or suffixes hiding the conflict. Reuse a compatible canonical artifact by reference; never weaken its compatibility to merge consumers.
 
-Return task ID, generated image/artifact paths, references, validation, local commit/pending state and publication status. No automatic generation occurs on build completion.
+Read and follow [result output](../../docs/result-output.md) for completion or failure reporting. No automatic generation occurs on build completion.

@@ -94,6 +94,8 @@ When the user explicitly requests environment cleanup, resolve the task ID and c
 
 Continue while useful work remains within the user's request. End on a real pause, cancellation, interruption or verified completion; BCLA does not force Codex to continue after a turn ends.
 
+Before the final response for a build outcome or pause/cancellation, read and follow [result output](../../docs/result-output.md). Keep cleanup reports and ordinary discussion scoped to their own requests.
+
 Before recording `SUCCEEDED`, verify every requested deliverable, not just compilation exit status:
 
 - Image tasks: compare the exact final Dockerfile with its baseline under [Dockerfile guidelines](../../docs/dockerfile-guidelines.md), then build/test that file. Verify immutable image identities, Linux LoongArch64 architecture and required startup/smoke behavior without helper overlays.
@@ -103,11 +105,11 @@ Record allowed omissions and validation limits. Image-task intermediates stay re
 
 Save final text build definitions and retained patches with `task_file(action=save)` before writing the result. Keep large/binary outputs at their recorded artifact paths. Reference successful execution IDs, input provenance, accepted outputs and test evidence. Do not freeze the task against later factual corrections. The store records the model's status; it does not certify success.
 
-Capture every modification actually used to produce an accepted artifact, including temporary generator/config changes, before restoring the source. Keep exact applied patch/config and its successful execution reference. A clean final Git diff cannot establish that the unmodified source produced the output. Final result should reference accepted resource, file and execution evidence, not copy the complete failed-attempt history.
+Capture every modification actually used to produce an accepted artifact, including temporary generator/config changes, before restoring the source. Keep exact applied patch/config and its successful execution reference. A clean final Git diff cannot establish that the unmodified source produced the output. Keep accepted resource, file and execution references in the recorded result, not the complete failed-attempt history.
 
 Preserve required setup, path variables, input/output and consumer relationships, plus concise reasons for LoongArch-specific changes. Record actual production tests and any fresh-workspace reproduction separately so experience generation can explain the effective build without reconstructing it from conversation.
 
-After success, remind the user: `可使用 @BCLA $bcla:gen-experience 为本任务生成构建经验。` Never generate or publish experience automatically.
+Never generate or publish experience automatically; the success summary includes the reminder defined in result output.
 
 ## Delegation
 
