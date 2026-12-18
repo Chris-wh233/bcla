@@ -5,7 +5,7 @@ description: "Reuse verified LoongArch64 image or artifact recipes before broad 
 
 # Reuse experience
 
-Once repository, revision, task kind and targets are known, consult `https://github.com/Chris-wh233/bcla-kb.git` through a separate `<BCLA_HOME>/knowledge/read` cache. Clone/fetch/fast-forward with normal Git tools; never modify the generation/user checkout. Network failure may use a valid stale cache with its revision recorded; missing knowledge is a warning, not a build blocker. Host-side metadata operations are allowed; actual recipe commands run in helpers. Follow the main Skill's network fallback and never change global safe.directory.
+Once repository, revision, task kind and targets are known, consult `https://github.com/Chris-wh233/bcla-kb.git` through a separate `<BCLA_HOME>/knowledge/read` cache on the task's selected server. Use service tools for Git/metadata, not the Agent machine's filesystem; see [server routing](../../docs/servers.md). Clone/fetch/fast-forward; never modify the generation/user checkout. Network failure may use a valid stale cache with its revision recorded; missing knowledge is a warning, not a build blocker. Actual recipe commands run in helpers. Follow the main Skill's network fallback and never change global safe.directory.
 
 Read [knowledge layout](../../docs/knowledge-layout.md). Indexes are hints; experience.json and referenced files supply facts. Schema 4 separates `<version>/images/<family>` and `<version>/artifacts/<type>/<variant>` under each canonical project. On stale indexes scan those paths. Respect recorded kinds and paths for every supported schema; context-only dependency notes are not standalone candidates.
 

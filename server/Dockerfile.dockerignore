@@ -7,6 +7,9 @@
 !uninstall.sh
 !runtime/
 !runtime/**
+!server/
+!server/**
+server/deploy.env
 !scripts/
 !scripts/**
 !skills/
@@ -15,13 +18,6 @@
 !docs/**
 !tests/
 !tests/**
-!remote/
-!remote/Dockerfile
-!remote/Dockerfile.dockerignore
-!remote/container/
-!remote/container/**
-!remote/docs/
-!remote/docs/session.md
 **/__pycache__
 **/*.pyc
 **/*.swp

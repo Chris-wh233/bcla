@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "default_server": null,
+  "servers": {
+    "localhost": {
+      "transport": "local-docker",
+      "container": "bcla-server",
+      "description": "本机 LoongArch64 构建服务"
+    },
+    "builder-01": {
+      "transport": "ssh-docker",
+      "host": "build-host",
+      "container": "bcla-server",
+      "auth": { "method": "agent" },
+      "description": "SSH config 中已配置的远端"
+    }
+  }
+}

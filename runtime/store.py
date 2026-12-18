@@ -41,7 +41,18 @@ class Store:
                 CREATE TABLE IF NOT EXISTS events (sequence INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT NOT NULL, body TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS environments (id TEXT PRIMARY KEY, task_id TEXT NOT NULL, body TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS executions (id TEXT PRIMARY KEY, task_id TEXT NOT NULL, body TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS creation_requests (key TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, task_id TEXT NOT NULL);
             """)
+            db.execute("INSERT OR IGNORE INTO metadata VALUES ('instance_id', ?)", (str(uuid.uuid4()),))
+            self.instance_id = db.execute("SELECT value FROM metadata WHERE key='instance_id'").fetchone()[0]
+            mode = os.environ.get("BCLA_SERVICE_MODE", "native")
+            if mode not in {"native", "container"}:
+                raise ValueError("Unknown BCLA_SERVICE_MODE")
+            db.execute("INSERT OR IGNORE INTO metadata VALUES ('deployment_mode', ?)", (mode,))
+            owner = db.execute("SELECT value FROM metadata WHERE key='deployment_mode'").fetchone()[0]
+            if owner != mode:
+                raise ValueError("DEPLOYMENT_MODE_CONFLICT: native/container runtimes cannot share this data home; use a separate directory or explicit offline migration")
 
     @contextlib.contextmanager
     def connect(self):
@@ -55,21 +66,36 @@ class Store:
     def directory(self, task_id):
         return self.home / "tasks" / valid_id(task_id)
 
-    def create(self, goal, session_id=None):
+    def create(self, goal, session_id=None, request_key=None):
         if not isinstance(goal, dict) or not goal:
             raise ValueError("goal must be a nonempty object")
+        if request_key is not None and (not isinstance(request_key, str) or not request_key.strip()):
+            raise ValueError("request_key must be nonempty")
+        fingerprint = json.dumps([goal, session_id], sort_keys=True)
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if request_key:
+                previous = db.execute("SELECT fingerprint, task_id FROM creation_requests WHERE key=?", (request_key,)).fetchone()
+                if previous:
+                    if previous[0] != fingerprint:
+                        raise ValueError("request_key already used for another task")
+                    return json.loads(db.execute("SELECT body FROM tasks WHERE id=?", (previous[1],)).fetchone()[0])
+            return self._create(db, goal, session_id, request_key, fingerprint)
+
+    def _create(self, db, goal, session_id, request_key, fingerprint):
         task_id = identifier("bcla")
         directory = self.directory(task_id)
         for name in ("workspace", "executions", "accepted"):
             (directory / name).mkdir(parents=True, exist_ok=True)
-        task = dict(id=task_id, revision=1, status="ACTIVE", goal=goal,
+        task = dict(id=task_id, instance_id=self.instance_id, revision=1, status="ACTIVE", goal=goal,
                     session_id=session_id, created_at=now(), updated_at=now(),
                     workspace=str(directory / "workspace"), checkpoint={},
                     waiting=None, decisions=[], resources=[], build_definitions=[], result={})
         upgrade(task)
-        with self.connect() as db:
-            db.execute("INSERT INTO tasks VALUES (?, ?, ?)", (task_id, 1, json.dumps(task)))
-            self.event(db, task_id, "created", {"goal": goal})
+        db.execute("INSERT INTO tasks VALUES (?, ?, ?)", (task_id, 1, json.dumps(task)))
+        self.event(db, task_id, "created", {"goal": goal})
+        if request_key:
+            db.execute("INSERT INTO creation_requests VALUES (?, ?, ?)", (request_key, fingerprint, task_id))
         return task
 
     @staticmethod
@@ -83,7 +109,9 @@ class Store:
             row = db.execute("SELECT body FROM tasks WHERE id=?", (task_id,)).fetchone()
         if row is None:
             raise ValueError("Task not found")
-        return upgrade(json.loads(row[0]))
+        task = upgrade(json.loads(row[0]))
+        task.setdefault("instance_id", self.instance_id)
+        return task
 
     def list(self, session_id=None):
         with self.connect() as db:

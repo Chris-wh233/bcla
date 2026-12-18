@@ -9,6 +9,8 @@ Use the current Codex conversation and model. Codex owns the agent loop; Skills 
 
 Read [the task protocol](../../docs/task-protocol.md) before creating or resuming a task. Tools come from this plugin's `bcla` MCP server. Use this plugin's sibling Skills.
 
+Follow [server routing](../../docs/servers.md) for every task and derived operation. New tasks use an explicit server, then the configured default; otherwise list servers and ask. Probe actual identity/readiness before building. Resume only the original server/instance; never fall back to the client machine or change a global current-server. Server paths, knowledge and images belong to that server; use service tools and explicit transfers, not client shell/file tools, for them.
+
 If installed, apply the sibling `no-extra-checksums` Skill throughout task execution, file generation and result reporting. Its absence does not block work. Optional proxy overlays are selected when provisioning helpers.
 
 ## Enter or resume

@@ -6,7 +6,7 @@ Use one item per line: **Chinese label:** normal text, with Markdown links or co
 
 ## Build tasks
 
-The first summary line is `任务状态：` with the mapping below. Bold labels in the actual response; templates show content only. Use recorded paths, never construct a workspace path from an assumed layout. For remote tasks identify the machine alongside paths/local image references. A workspace path normally identifies the task; add an explicit task ID only when needed to disambiguate or when no workspace is available.
+The first summary line is `任务状态：` with the mapping below. Bold labels in the actual response; templates show content only. Use recorded paths, never construct a workspace path from an assumed layout. For remote tasks identify the server_id alongside paths/local image references; do not imply remote paths or images belong to the Agent machine. A workspace path normally identifies the task; add an explicit task ID only when needed to disambiguate or when no workspace is available.
 
 ### SUCCEEDED: 完成
 

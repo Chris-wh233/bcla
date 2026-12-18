@@ -6,7 +6,9 @@ All tools are supplied by `bcla`. They store facts or run commands and never sel
 
 ## Task selection and checkpoints
 
-Use `task_open(action=create, goal={...}, session_id=...)` to create. Include kind (`image` or `artifact`), repository, requested version, target names, selected packaging route and compatibility constraints; resolve commit when fetched. Artifact targets describe formats/files and required behavior, not a mandatory final image. Older goals without kind are interpreted from recorded requests (historical image tasks stay images). Options may include `release_ci_mode` (manual/auto, default manual) and `kb_publication` (local-commit/push-main, default local-commit). Omit unknown session identity rather than guessing.
+Read [server routing](servers.md) before task operations. Select and probe a server for new tasks; task_open(create) requires a stable request_key and uses only an explicit server or configured default. With neither, list servers and ask. Existing tasks use their original server/instance binding, never a new default. Credentials do not belong in tool arguments. Keep returned server identity with task/execution/file references.
+
+Use `task_open(action=create, goal={...}, request_key=..., server_id=..., session_id=...)` to create. Include kind (`image` or `artifact`), repository, requested version, target names, selected packaging route and compatibility constraints; resolve commit when fetched. Artifact targets describe formats/files and required behavior, not a mandatory final image. Older goals without kind are interpreted from recorded requests (historical image tasks stay images). Options may include `release_ci_mode` (manual/auto, default manual) and `kb_publication` (local-commit/push-main, default local-commit). Omit unknown session identity rather than guessing. Reuse creation request_key on a lost response; changed inputs require a new key.
 
 Use `task_open(action=get, task_id=...)` for the current record. `task_open(action=list)` uses explicit session_id or supplied MCP thread metadata; otherwise it returns all tasks. Listing order is creation order (newest first), not last-update order. Never assume a listed task belongs to the current conversation without matching evidence. Task selection follows the invoking Skill.
 
@@ -52,7 +54,7 @@ Choose a stable request_key before submission. Reusing it returns the same execu
 
 Helpers receive nonsecret overlays on every tool-mediated exec. direct=true masks standard HTTP/HTTPS/ALL proxy variables for one command; it does not modify Git config or daemon routes. Tools do not automatically retry or interpret errors. No passwords/tokens in tool variables or command literals: execution records are local diagnostic data, not a secret store.
 
-Project analysis, installs, edits, builds and tests use helper execution. Host operations may manage Docker, task/KB records and artifact transfer. The shared workspace is mounted at its host absolute path so nested Docker bind mounts address the same files. Do not use helper-only paths as host-daemon bind sources. Helper Docker client config is isolated from host proxy forwarding.
+Project analysis, installs, edits, builds and tests use helper execution. "Host" and BCLA_HOME refer to the selected server, not the Agent machine. Use service_exec for allowed server metadata/KB/export operations and service_file for small files; shared scripts/assets are under its BCLA_PLUGIN_ROOT. Upload/download client inputs/outputs explicitly through file_transfer. Never pass a remote path to ordinary client filesystem/shell tools. The shared workspace is mounted at its host absolute path so nested Docker bind mounts address the same files. Do not use helper-only paths as host-daemon bind sources. Helper Docker client config is isolated from host proxy forwarding.
 
 ## Evidence and reads
 

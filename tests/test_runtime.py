@@ -233,7 +233,8 @@ class PackagingTests(unittest.TestCase):
             self.assertTrue((first / "runtime" / "server.py").is_file())
             self.assertEqual((marketplace / "plugins" / "bcla").resolve(), second)
             self.assertFalse((second / "hooks").exists())
-            self.assertFalse((second / "remote").exists())
+            self.assertFalse((second / "server" / "deploy.sh").exists())
+            self.assertTrue((second / "server" / "README.md").is_file())
             self.assertFalse((second / "dist").exists())
             for relative in ("skills/fix-pkg-miss/scripts/scan_java_native.py",
                              "skills/fix-pkg-miss/references/java-native.md",

@@ -3,7 +3,6 @@ import importlib.util
 import json
 import os
 from pathlib import Path
-import shlex
 import subprocess
 import sys
 import tempfile
@@ -11,76 +10,15 @@ import time
 import unittest
 from unittest.mock import patch
 
-PROJECT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(PROJECT / "scripts"))
-from prepare_client import prepare
-from remote import ssh_command
+ROOT = Path(__file__).resolve().parents[1]
+PROJECT = ROOT / "server"
 
 
 class SourceTests(unittest.TestCase):
     def test_python_sources_compile_without_creating_bytecode(self):
-        for path in PROJECT.rglob("*.py"):
-            if "dist" not in path.relative_to(PROJECT).parts:
+        for directory in ("server", "gateway", "runtime"):
+            for path in (ROOT / directory).rglob("*.py"):
                 compile(path.read_bytes(), str(path), "exec")
-
-
-class ClientTests(unittest.TestCase):
-    def test_generated_plugin_keeps_skills_and_uses_remote_mcp(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            output = prepare("build-host", "bcla-remote", Path(temporary) / "client")
-            config = json.loads((output / ".mcp.json").read_text())["mcpServers"]["bcla"]
-            self.assertEqual(config["command"], "ssh")
-            self.assertIn("BatchMode=yes", config["args"])
-            self.assertEqual(config["args"][-2], "build-host")
-            remote = shlex.split(config["args"][-1])
-            self.assertEqual(remote, ["docker", "--host", "unix:///var/run/docker.sock", "exec", "-i",
-                                      "bcla-remote", "/usr/local/bin/bcla-remote-stdio"])
-            skill = (output / "skills/bcla/SKILL.md").read_text()
-            self.assertIn("All task paths returned", skill)
-            self.assertLess(skill.index("## Remote deployment"), skill.index("## Enter or resume"))
-            self.assertTrue((output / "scripts/remote.py").is_file())
-            self.assertTrue((output / "docs/task-protocol.md").is_file())
-            self.assertEqual(json.loads((output / "bcla-remote.json").read_text())["host"], "build-host")
-            self.assertFalse((output / "remote").exists())
-            self.assertFalse((output / "dist").exists())
-            self.assertFalse((output / "vendor").exists())
-            for relative in ("scripts/kb_index.py", "docs/knowledge-layout.md",
-                             "docs/dockerfile-guidelines.md", "skills/gen-maker/assets/Makefile"):
-                self.assertEqual((output / relative).read_bytes(), (PROJECT.parent / relative).read_bytes())
-            self.assertEqual((output / "docs/remote.md").read_bytes(), (PROJECT / "docs/client.md").read_bytes())
-            for sibling in (output / "skills").glob("*/SKILL.md"):
-                self.assertIn("../../docs/remote.md", sibling.read_text())
-            with self.assertRaises(ValueError):
-                prepare("build-host", "bcla-remote", output)
-
-    def test_output_cannot_overwrite_core_or_deployment_sources(self):
-        for output in (PROJECT.parent, PROJECT / "scripts/new-client", PROJECT.parent / "skills/new-client"):
-            with self.subTest(output=output), self.assertRaisesRegex(ValueError, "outside core sources"):
-                prepare("build-host", "bcla-remote", output)
-
-    def test_generated_client_can_be_installed_without_losing_remote_configuration(self):
-        from install import prepare as install_prepare
-        with tempfile.TemporaryDirectory() as temporary:
-            output = prepare("build-host", "bcla-remote", Path(temporary) / "client")
-            _, package = install_prepare(output, Path(temporary) / "installed")
-            self.assertEqual((package / "bcla-remote.json").read_bytes(), (output / "bcla-remote.json").read_bytes())
-            self.assertEqual((package / ".mcp.json").read_bytes(), (output / ".mcp.json").read_bytes())
-            self.assertTrue((package / "scripts/remote.py").is_file())
-            self.assertTrue((package / "docs/remote.md").is_file())
-            self.assertFalse((package / "remote").exists())
-
-    def test_remote_arguments_are_preserved_and_no_tty_is_allocated(self):
-        args = ["sh", "-c", "printf '%s' 'a b; $(secret)'", "file with spaces"]
-        command = ssh_command("build-host", "bcla-remote", args)
-        self.assertIn("-T", command)
-        self.assertNotIn("-t", command)
-        self.assertEqual(shlex.split(command[-1])[-len(args):], args)
-
-    def test_connection_values_cannot_inject_ssh_options(self):
-        for host, container in [("-oProxyCommand=bad", "bcla-remote"), ("host;echo bad", "bcla-remote"),
-                                ("host", "bad;name")]:
-            with self.subTest(host=host, container=container), self.assertRaises(ValueError):
-                prepare(host, container, PROJECT / "dist/test-invalid")
 
 
 class HealthTests(unittest.TestCase):
@@ -113,7 +51,8 @@ with open(os.environ['FAKE_DOCKER_LOG'], 'a') as out:
 assert args[:2] == ['--host', 'unix:///var/run/docker.sock'], args
 args = args[2:]
 if args[0] == 'info':
-    print(os.environ.get('FAKE_PLATFORM', 'linux/loong64'))
+    platform = os.environ.get('FAKE_PLATFORM', 'linux/loong64').split('/')
+    print(json.dumps({'OSType': platform[0], 'Architecture': platform[1]}))
 elif args[:2] == ['image', 'inspect']:
     print('sha256:testimage' if args[3] == '{{.Id}}' else 'linux/loong64')
 elif args[0] == 'inspect':
@@ -147,7 +86,15 @@ class DeployTests(unittest.TestCase):
         fake.chmod(0o755)
         self.log = root / "calls.jsonl"
         self.data = root / "data with spaces"
+        # Deployment-shell tests isolate host ABI; its real decisions have their own tests.
+        (root / "sitecustomize.py").write_text(
+            "import platform\nfrom pathlib import Path\n"
+            "platform.system=lambda: 'Linux'\nplatform.machine=lambda: 'loongarch64'\n"
+            "original=Path.is_file\n"
+            "Path.is_file=lambda p: True if str(p)=='/lib64/ld-linux-loongarch-lp64d.so.1' "
+            "else False if str(p)=='/lib64/ld.so.1' else original(p)\n")
         self.env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"],
+                        PYTHONPATH=str(root),
                         FAKE_DOCKER_LOG=str(self.log), BCLA_DATA_DIR=str(self.data),
                         BCLA_CONTAINER="test-bcla", BCLA_IMAGE="test:local")
 
@@ -214,26 +161,44 @@ class ToolCallTests(unittest.TestCase):
         self.env = dict(os.environ, BCLA_HOME=str(self.home), PYTHONDONTWRITEBYTECODE="1")
 
     def invoke(self, arguments, payload=None, raw=None):
-        result = subprocess.run([sys.executable, str(PROJECT / "container/call.py"), *arguments],
-                                input=raw if raw is not None else json.dumps(payload or {}),
+        if raw is not None:
+            try:
+                payload = json.loads(raw)
+            except ValueError:
+                message = raw
+            else:
+                message = json.dumps(dict(jsonrpc="2.0", id=1, method="tools/call",
+                                          params=dict(name=arguments[0], arguments=payload)))
+        elif arguments == ["--list"]:
+            message = json.dumps(dict(jsonrpc="2.0", id=1, method="tools/list"))
+        else:
+            payload = dict(payload or {})
+            if "--session-id" in arguments:
+                payload["session_id"] = arguments[arguments.index("--session-id") + 1]
+            message = json.dumps(dict(jsonrpc="2.0", id=1, method="tools/call",
+                                      params=dict(name=arguments[0], arguments=payload)))
+        result = subprocess.run([sys.executable, str(ROOT / "runtime/server.py")],
+                                input=message + "\n",
                                 capture_output=True, text=True, env=self.env, timeout=10)
         return result, json.loads(result.stdout)
 
     def test_lists_real_schemas_and_preserves_tasks_across_calls(self):
         result, response = self.invoke(["--list"])
+        response = response["result"]
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("environment_exec", {tool["name"] for tool in response["tools"]})
         result, created = self.invoke(["task_open", "--session-id", "session-a"],
                                       {"action": "create", "goal": {"project": "test-only"}})
+        created = created["result"]
         self.assertEqual(result.returncode, 0, result.stderr)
         task = created["structuredContent"]
         self.assertTrue(Path(task["workspace"]).is_relative_to(self.home))
         _, fetched = self.invoke(["task_open"], {"action": "get", "task_id": task["id"]})
-        self.assertEqual(fetched["structuredContent"]["id"], task["id"])
+        self.assertEqual(fetched["result"]["structuredContent"]["id"], task["id"])
         _, listed = self.invoke(["task_open", "--session-id", "session-a"], {"action": "list"})
-        self.assertEqual([r["id"] for r in listed["structuredContent"]["tasks"]], [task["id"]])
+        self.assertEqual([r["id"] for r in listed["result"]["structuredContent"]["tasks"]], [task["id"]])
         _, other = self.invoke(["task_open", "--session-id", "session-b"], {"action": "list"})
-        self.assertEqual(other["structuredContent"]["tasks"], [])
+        self.assertEqual(other["result"]["structuredContent"]["tasks"], [])
 
     def test_reports_tool_errors_and_invalid_json(self):
         for arguments, raw in ((["task_open"], '{"action":"get","task_id":"missing"}'),
@@ -241,11 +206,14 @@ class ToolCallTests(unittest.TestCase):
                                (["task_open"], '[]')):
             with self.subTest(arguments=arguments, raw=raw):
                 result, response = self.invoke(arguments, raw=raw)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertTrue(response["isError"])
-                self.assertIn("message", response["structuredContent"])
+                self.assertEqual(result.returncode, 0, result.stderr)
+                if raw == 'not json':
+                    self.assertEqual(response["error"]["code"], -32700)
+                else:
+                    self.assertTrue(response["result"]["isError"])
+                    self.assertIn("message", response["result"]["structuredContent"])
 
-    def test_async_worker_survives_one_shot_call(self):
+    def test_async_worker_survives_stdio_disconnect(self):
         sys.path.insert(0, str(PROJECT.parent / "runtime"))
         from store import Store
         fake = self.home / "fake-docker"
@@ -253,7 +221,7 @@ class ToolCallTests(unittest.TestCase):
         fake.chmod(0o755)
         self.env["BCLA_DOCKER_BIN"] = str(fake)
         _, response = self.invoke(["task_open"], {"action": "create", "goal": {"project": "test-only"}})
-        task = response["structuredContent"]
+        task = response["result"]["structuredContent"]
         environment_id = "env-" + "a" * 32
         Store(self.home).put_record("environments", task["id"], dict(
             id=environment_id, container="fake-helper", workspace=task["workspace"], variables={}))
@@ -261,18 +229,18 @@ class ToolCallTests(unittest.TestCase):
                          command="test-only", request_key="one-shot-worker", timeout_seconds=5)
         result, launched = self.invoke(["environment_exec"], arguments)
         self.assertEqual(result.returncode, 0, result.stderr)
-        job_id = launched["structuredContent"]["id"]
+        job_id = launched["result"]["structuredContent"]["id"]
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline:
             _, polled = self.invoke(["execution_read"], dict(task_id=task["id"], execution_id=job_id))
-            job = polled["structuredContent"]
+            job = polled["result"]["structuredContent"]
             if job["execution"]["status"] not in {"STARTING", "RUNNING"}:
                 break
             time.sleep(0.05)
         self.assertEqual(job["execution"]["status"], "SUCCEEDED")
         self.assertEqual(job["output"], "completed\n")
         _, repeated = self.invoke(["environment_exec"], arguments)
-        self.assertEqual(repeated["structuredContent"]["id"], job_id)
+        self.assertEqual(repeated["result"]["structuredContent"]["id"], job_id)
 
 
 class ProtocolTests(unittest.TestCase):

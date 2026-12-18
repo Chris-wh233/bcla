@@ -1,6 +1,6 @@
 # BCLA (Build Container for LoongArch)
 
-BCLA 是面向原生 LoongArch64 环境的 Codex 构建插件，支持容器镜像，以及二进制、库、RPM、DEB、分发压缩包等独立产物。它复用 Codex 当前会话和 Agent Loop，通过 Skills 提供构建经验，通过 MCP 工具保存任务状态、管理辅助容器、执行命令并记录结果。
+BCLA 是通过本机或远端原生 LoongArch64 服务执行任务的 Codex 构建插件，支持容器镜像，以及二进制、库、RPM、DEB、分发压缩包等独立产物。它复用 Codex 当前会话和 Agent Loop，通过 Skills 提供构建经验，通过 MCP 工具保存任务状态、管理辅助容器、执行命令并记录结果。
 
 用户可以在同一会话中启动、暂停和恢复构建，也可以在不触发 BCLA 的普通对话中分析任务日志或讨论构建方案。
 
@@ -8,7 +8,7 @@ BCLA 是面向原生 LoongArch64 环境的 Codex 构建插件，支持容器镜�
 
 使用 `@BCLA` 后，Codex 会根据项目和目标选择构建路线：
 
-1. 识别仓库、版本、目标类型及用户约束；多条上游路线尚未选定时先询问用户。
+1. 选择并验证构建服务器，识别仓库、版本、目标类型及用户约束；多条上游路线尚未选定时先询问用户。
 2. 查找可复用的构建经验、LoongArch64 产物和容器镜像。
 3. 在 LoongArch64 辅助容器中分析、构建和测试。
 4. 保存检查点、资源来源、执行记录和最终产物信息，供后续会话恢复。
@@ -17,7 +17,7 @@ Skills 负责镜像选择、依赖获取、源码适配、网络配置和经验�
 
 ## 安装
 
-运行环境需要 Linux、Python 3.10+、支持插件的 Codex CLI、可访问的 Docker socket，以及原生 LoongArch64 Docker 环境。
+客户端需要 Python 3.10+ 和支持插件的 Codex CLI；远端连接还需 OpenSSH 客户端。客户端不要求 Docker、LoongArch64 或 ABI2.0。实际构建服务单独部署，见 [Server 安装](server/README.md) 和 [基础环境要求](docs/server-requirements.md)。
 
 在源码根目录执行：
 
@@ -31,7 +31,7 @@ Skills 负责镜像选择、依赖获取、源码适配、网络配置和经验�
 ./install.sh --prepare-only
 ```
 
-默认数据目录是 `~/.local/share/bcla`。可通过 `BCLA_HOME` 修改数据目录，通过 `BCLA_DOCKER_BIN` 指定 Docker 客户端。
+安装器不部署服务、不修改已有服务器配置。编辑 `~/.config/bcla/servers.json`（参考 [示例](gateway/servers.example.json)）后使用；默认服务器留空时会先询问。`BCLA_SERVERS_FILE` 可覆盖配置路径，`BCLA_CLIENT_STATE` 指定客户端定位索引。每台 Server 的任务数据默认位于其 `~/.local/share/bcla`，与客户端安装包存储分开。
 
 卸载插件：
 
@@ -43,13 +43,20 @@ Skills 负责镜像选择、依赖获取、源码适配、网络配置和经验�
 
 安装和卸载会使用 `file` 检查 PATH 中的 `codex`，拒绝脚本包装器；没有 `file` 时请手动确认并输入 y/n。若需指定真实二进制目录，使用 `PATH=/path/to/codex:$PATH ./install.sh` 或对应的 `./uninstall.sh`。帮助及 `--prepare-only` 无需检查 Codex。
 
-## 远端构建
+## 本机与远端
 
-根目录的安装脚本(install.sh)让 Codex 在本机管理 BCLA 任务。需要控制另一台 LoongArch64 机器时，使用 [BCLA Remote](remote/README.md)：在远端部署常驻服务容器，在所需会话中指定 SSH 连接，让模型读取远端操作说明并调用远端 BCLA。无需替换本机插件，其它会话仍可使用本机或不同远端。
+本机和远端使用同一插件、Skills 和 MCP 网关。服务器配置为 local-docker 或 ssh-docker；无需手写 SSH 调用、传递聊天密码或切换全局插件。不同会话可同时使用不同服务器。
 
-两种方式共享本仓库的 runtime、Skills 和经验规则。本机 `./install.sh` 不会构建、部署远端服务。按会话使用 SSH 时，模型通过远端命令入口调用相同工具，不调用本机已注册的 BCLA MCP 工具；这依靠会话指引，并非自动重定向本机工具。
+新任务按显式服务器、配置默认值选择；没有默认值则询问。已有任务始终回到原服务器/实例，连接失败不回退本机。服务不存在或未就绪时明确报错，不自动部署。配置、认证、文件上传下载和高级原生模式见 [服务器连接](docs/servers.md)。
 
-若希望当前 Codex 配置固定使用一台远端，另有可选客户端生成器。安装生成客户端会替换该配置中同名 `bcla` 插件，影响共享该配置的会话；重新安装本机源码可切回本机。任务、知识库和导出留在对应主机，两种方式都不会自动迁移数据。
+例如：
+
+```text
+@BCLA 在 builder-01 上构建 beszel 的 Alpine 镜像。
+@BCLA 继续 builder-01 上的任务 bcla-...。
+```
+
+任务记录、镜像、知识库和导出属于执行服务器。要求保存到客户端时需显式下载，不能把远端路径当作本地文件。服务部署/升级需处理原有活跃执行；不要让原生与容器服务同时写同一数据目录。
 
 ## 使用
 
@@ -67,14 +74,14 @@ Skills 负责镜像选择、依赖获取、源码适配、网络配置和经验�
 | 普通讨论 | `如需讨论任务细节而不继续执行 BCLA，请省略 @BCLA。模型可以结合任务的记录和日志进行分析，但不会主动推进构建。例如：请给我一个简洁的 GitHub Actions 工作流，用于在 x86_64 环境中构建任务 bcla-... 所需的前端资源` |
 | 导出构建项目 | `@BCLA $bcla:gen-maker 为任务 bcla-... 生成扁平 Makefile/Dockerfile 项目` |
 
-gen-maker 仅支持镜像任务。导出时可省略任务 ID，默认选择当前会话最近创建的任务，且该任务须为已成功完成的镜像任务。默认输出到 `~/.local/share/bcla/exports/<任务ID>/`。
+gen-maker 仅支持镜像任务。导出时可省略任务 ID，默认选择当前会话最近创建的任务，且该任务须为已成功完成的镜像任务。默认输出到执行服务器的 `~/.local/share/bcla/exports/<任务ID>/`。
 
 可选参数：
 本质是由 Skills 解释的任务偏好，并无强制校验
 
 | 参数 | 可选值 | 默认值 | 作用 |
 | --- | --- | --- | --- |
-| release_ci_mode | manual、auto | manual | 当 loongarch64-releases 有可用 CI、但没有所需 Release 时，选择暂停并让用户构建（manual），或在本地自动运行该 CI 的 scripts/build_in_docker.sh（auto）|
+| release_ci_mode | manual、auto | manual | 当 loongarch64-releases 有可用 CI、但没有所需 Release 时，选择暂停并让用户构建（manual），或在执行服务器上自动运行该 CI 的 scripts/build_in_docker.sh（auto）|
 | kb_publication | local-commit、push-main | local-commit | 生成经验后只提交到本地知识库，或明确允许推送到知识库远端 main |
 
 可在首轮请求中指定，例如：
@@ -83,7 +90,7 @@ gen-maker 仅支持镜像任务。导出时可省略任务 ID，默认选择当�
 
 ## 数据与边界
 
-- 项目分析、依赖安装、编译和测试在任务辅助容器中执行。workspace 位于 `~/.local/share/bcla/tasks/<task-id>/workspace`，并挂载到容器中的相同路径。
+- 项目分析、依赖安装、编译和测试在任务辅助容器中执行。workspace 位于所选服务器的 `~/.local/share/bcla/tasks/<task-id>/workspace`，并挂载到容器中的相同路径。
 - 辅助容器可以访问宿主 Docker socket。默认安装 git、ca-certificates、curl 和 docker-cli。（使用 apt 或 apk 的环境会额外安装 ripgrep）
 - 命令异步执行并保存日志。会话结束不会删除任务，后续可以通过任务 ID 恢复。
 - BCLA 只在用户明确要求时清理已登记且归属于该任务的辅助容器。清理不会删除 workspace、镜像或卷。
@@ -99,8 +106,9 @@ gen-maker 仅支持镜像任务。导出时可省略任务 ID，默认选择当�
 .mcp.json                   MCP 服务配置
 install.sh                  安装入口
 uninstall.sh                卸载入口
-runtime/                    任务存储、辅助容器和命令执行
-remote/                     BCLA Remote 镜像、部署与 SSH 客户端生成
+gateway/                    通用 MCP 网关、连接配置和任务路由
+server/                     Server 镜像、容器入口、部署与宿主准入检查
+runtime/                    服务端任务存储、辅助容器和命令执行
 skills/                     BCLA 构建 Skills
 docs/                       任务协议和行为验收说明
 scripts/install.py          本地打包与安装实现
