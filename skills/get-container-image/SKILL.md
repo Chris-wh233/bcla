@@ -27,11 +27,11 @@ For every Dockerfile, inspect all stages with a proper parser/build frontend whe
 
 ## Provision
 
-1. Pull the verified reference with `image_pull`; poll the execution to completion. User-supplied local images may skip pulling.
-2. Select optional helper overlays from installed sibling Skills before `environment_ensure`. No overlay is a valid configuration. Do not depend on an optional Skill being installed.
-3. Call `environment_ensure` with a stable name, local image reference and nonsecret runtime variables. The tool validates Linux LoongArch64, mounts the shared workspace at the identical absolute host path, attaches `/var/run/docker.sock` and sets `nofile=1048576:1048576`.
-4. For newly created helpers call `environment_bootstrap`, then poll and inspect its actual result. It installs git, ca-certificates, curl and docker-cli; apt/apk helpers also receive ripgrep. Do not install a Docker daemon, compose or buildx by default. Missing baseline support is an environment problem, not a missing project artifact.
-5. Verify required tool versions, workspace access and `docker version` server access when needed. A created container is not proof that bootstrap succeeded. Reuse compatible helpers; choose a distinct name/image for incompatible requirements.
+Follow the [helper protocol](../../docs/task-protocol.md#environments-and-execution) for pull, creation and bootstrap. User-supplied local images may skip pulling.
+
+- Use a stable helper name and only applicable nonsecret overlays. Optional Skills are not prerequisites. Generic proxy routing belongs to the gateway.
+- Verify bootstrap completion before use. Missing baseline support is an environment issue, not a missing project artifact. Do not install a daemon, compose or buildx by default.
+- Verify required tool versions, workspace access and `docker version` server access when needed. Reuse compatible helpers; choose a distinct name/image for incompatible requirements.
 
 All actual project commands run in helpers. A user-supplied running container can be adopted if it mounts the task workspace identically; do not bootstrap or modify its system configuration without user intent. Otherwise explain the required mount or create a helper from the user-specified image with agreement.
 

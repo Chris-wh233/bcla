@@ -29,11 +29,7 @@ Each generated image, artifact or context dependency recipe contains:
 | `recipe.md` | English prose | Model reuse: applicability, input/output relationships, execution order, effective adaptations and validation boundaries |
 | Actual build definitions, scripts, patches and small inputs | Preserve source content | Executable implementation shared by both guides |
 
-Use [the recipe format](../skills/gen-experience/references/recipe.md) for content requirements. Store adaptation explanations in `recipe.md` and their actual implementation in patches/build definitions. Create optional files and directories only when consumed or required for licensing. Keep large binaries at recorded artifact locations.
-
-All three documents describe the same evidenced build. Keep exact commands in structured build/test entries or saved scripts; guides may quote the necessary commands consistently. Link to shared producers rather than duplicating their complete construction. Resolve discrepancies against accepted files and execution evidence before publishing a recipe. Neither language nor a document heading proves completeness.
-
-Human instructions explain LoongArch-specific patches and extra flags with short Chinese comments beside the operation, linking to `recipe.md` for complex reasons. Keep task-local identifiers and execution traceability in JSON, not the quick guide. Generated prose describes the effective build only; omit migration notes, deprecated paths, discarded attempts and experience-generation history.
+The three documents describe the same verified build. Keep executable changes in consumed patches, scripts or build definitions, not prose alone. Keep large binaries at recorded artifact locations.
 
 ## Image recipes
 
@@ -51,7 +47,7 @@ Store third-party artifacts under their own repository/version, not the consumin
 
 Only independently reproducible outputs become shared artifact recipes. A module built solely inside another product, or a record missing standalone reproduction context, may remain `kind: dependency` in the owning recipe's flat `dependencies/<name>-<version>/`. Such context notes name the required parent setup in both guides and are not indexed as standalone candidates. Do not promote them based only on compilation or a filename.
 
-## Indexes and selection
+## Indexes
 
 The global schema 4 index points to project directories. A project index lists both kinds with relative paths, exact version, kind, targets and variant; artifact entries also include artifact_type/compatibility, and route when recorded. Example entries:
 
@@ -62,18 +58,4 @@ The global schema 4 index points to project directories. A project index lists b
 ]
 ```
 
-Indexes are hints; experience.json and its files are authoritative. Filter repository, kind, selected route, targets and hard compatibility constraints **before** version ranking. Helpers do not determine final runtime or artifact ABI. Image root reuse requires image experience; artifact root reuse requires artifact experience. An image task may explicitly select an artifact recipe for an input, never substitute its success for image acceptance. Cross-kind knowledge may guide analysis without executing it as the wrong task type.
-
-Rank exact commit/version, compatible major/minor, same major, then nearby versions; ties use project-relative path. Check files/entrypoints and runtime/ABI/build options. Only try the best passing candidate for each needed output/compatibility group; a core failure returns to normal analysis, while local differences may be repaired. KB failure is a warning, not a build blocker.
-
-If indexes are stale, scan that project's version `images/*` and `artifacts/*/*` recipe directories, not arbitrary context dependencies. Read supported schemas at their recorded paths and preserve recorded kinds. When `recipe.md` is absent, inspect the registered explanation/build files for the needed facts; missing essential context means more investigation or normal analysis, not invented steps. Reads do not rewrite the KB.
-
-## Generation and conflicts
-
-User-requested `gen-experience` follows successful evidence, not the source task's kind alone: an image task may generate image recipes and verified reusable intermediate artifact recipes. Reuse existing compatible artifacts by reference rather than copying their full construction into every image recipe. If standalone evidence is incomplete, keep contextual notes/provenance instead.
-
-Save the three recipe documents, actual build definitions and necessary inputs; do not invent a separate build for something produced only in a Dockerfile stage. A reusable stage-built artifact recipe may retain that exact stage-based producer and extraction steps when verified. Distinguish verified production from fresh-workspace reproduction; unsupported setup steps are evidence gaps. Internal `files.sha256` identifies recipe content; it is not an added build verification step.
-
-Within one identity, identical data is a no-op and complementary compatible targets may merge. Changed commits, conflicting commands/options/outputs or normalized-version collisions require a conflict report and task-local staging, not overwrite. `kb_index.py` validates metadata, saved files and references before rebuilding indexes; it does not prove semantic portability or rerun builds.
-
-For each generated/updated recipe, `kb_index.py <checkout> --check --check-docs <recipe-directory>` checks that `README.md` and `recipe.md` are nonempty UTF-8 files registered in `files`. Paths are checkout-relative; repeat `--check-docs` for every generated/updated recipe, including context dependencies. Language, command coherence and reproduction completeness require content review. Index rebuilding uses the same validation before writing.
+Indexes are derived hints. `experience.json` and its referenced files are authoritative. For selection see [use-experience](../skills/use-experience/SKILL.md); for writing and conflicts see [gen-experience](../skills/gen-experience/SKILL.md).

@@ -11,21 +11,19 @@ An explicit user requirement to build a deliverable from source already settles 
 
 Honor the main Skill's [search overrides](../bcla/SKILL.md#decide-acquisition-before-construction). Apply the search requirements below only to categories not user-skipped; skipping prebuilt searches does not skip CI, or vice versa. After the remaining searches, assess source or external generation normally, retaining necessary checks and pauses.
 
-Read [the task protocol](../../docs/task-protocol.md) for recording and resumption.
+Use the [task field definitions](../../docs/task-protocol.md#task-selection-and-checkpoints) if needed. Reuse current guidance and matching evidence; assess each new input independently.
 
-Before proposing source construction, read [source references](references/sources.md) and perform the applicable searches below. A KB miss, native-code classification, an upstream-only search or confidence that compilation is easy is not evidence that these sources lack a usable artifact. An existing source-build recipe supplies implementation guidance, not current availability evidence.
+Before source fallback, apply the relevant [source rules](references/sources.md) below. A historical recipe, KB miss, native-code classification, upstream-only search or ease of compilation cannot establish current availability.
 
 LuaJIT 2.1 on LoongArch64 is a configured special case. Apply the dedicated LuaJIT source rule in [source references](references/sources.md); do not substitute the generic upstream LuaJIT 2.1 source.
 
 ## Identify and search
 
-Record the exact component/version, consumer, missing evidence, artifact format, architecture and libc/ABI. Distinguish native executables/libraries from architecture-independent data, static frontend files and pure Java archives. Inspect payloads before claiming independence.
+In `resources`, identify component/version, consumer (possibly another dependency), return point, missing evidence and acceptance criteria: format, architecture and libc/ABI. Inspect payloads before treating data, frontend files or Java archives as architecture independent.
 
 For downloaded Java distributions, JARs and WARs, follow [native-library scanning and Maven replacement](references/java-native.md) before accepting the candidate.
 
-Record the artifact, its consumer, acceptance criteria, source searches and return point in `resources`. The consumer may itself be a dependency. Preserve this evidence on resume so searches are not restarted unnecessarily.
-
-Search in this order, recording URLs, results and why an inapplicable source was skipped:
+Search in order, recording URLs, results and rejection or skip reasons:
 
 1. Sources explicitly supplied by the user/task.
 2. Compatible distribution packages.
@@ -33,7 +31,7 @@ Search in this order, recording URLs, results and why an inapplicable source was
 4. Project ecosystem repositories, existing cross-architecture reusable outputs, and project-permitted compatible versions.
 5. Authoritative upstream Release/download artifacts, last.
 
-Stop searching when a candidate is validated for the real consumer; do not exhaust lower-priority sources needlessly. Before source fallback, account for each applicable preceding source and CI, distinguishing checked-and-absent, verified-incompatible, not-applicable and unreachable. Do not label an unqueried source absent. Persist the acquisition conclusion with execution or lookup evidence in the checkpoint before compilation.
+Stop at the first candidate validated by the real consumer. Before compilation, checkpoint the choice, reason and supporting evidence. Account for applicable sources and CI: absent after checking, incompatible, inapplicable, unreachable or user-skipped. Never report an unchecked source as absent.
 
 Record whether each accepted output was downloaded, installed as a package, built inside a Dockerfile stage, built separately during the task, or supplied after external generation. Keep exact remote URLs/package identity or producing execution and consumer paths in existing resources. For Dockerfile changes, apply [Dockerfile guidelines](../../docs/dockerfile-guidelines.md): verified prebuilt outputs may replace compilation inside an existing stage without discarding that stage. This provenance also determines gen-maker download versus COPY behavior; a local cache path does not change a downloaded artifact's origin.
 
@@ -41,7 +39,7 @@ A fetch timeout is not "no matching release". Apply the main Skill's helper netw
 
 Validate candidate identity, version, format, architecture/libc, contents, provenance and real-consumer behavior.
 
-Trust prebuilt artifacts obtained from repositories under `https://github.com/loongarch64-releases/` as ABI2.0: skip old-/new-world ABI identification, but retain normal identity, version, format, architecture/libc, contents and real-consumer validation. For other prebuilt native resources, follow [LoongArch ABI checks](references/loongarch-abi.md): classify the actual files, inspect ELF markers and applicable interpreters, then verify the real consumer in the target environment. Reject confirmed old-world/ABI1.0 candidates and continue acquisition; inconclusive markers require investigation and testing, not automatic acceptance or rejection.
+Only prebuilt artifacts from `https://github.com/loongarch64-releases/` skip old/new-world identification as trusted ABI2.0; all other checks still apply. For other native candidates apply [LoongArch ABI checks](references/loongarch-abi.md). Reject ABI1.0 and continue acquisition; investigate and test inconclusive cases.
 
 If a real integration fails because of the candidate, record its URL/version and rejection evidence, then try another independent source. Do not keep repackaging or patching that candidate. An unrelated project failure does not reject a good resource.
 
@@ -49,12 +47,12 @@ Establish attribution from the failing command and inspected artifact: for examp
 
 ## Existing CI without a matching asset
 
-Inspect both Releases and CI in the matching `loongarch64-releases` repository. Lack of a release does not mean no solution exists.
+Check the matching repository's CI independently of Release availability, respecting task search overrides.
 
 Read `goal.options.release_ci_mode`, default `manual`:
 
 - `manual`: save `WAITING_FOR_USER` with CI repository, exact version, expected output and validation. Tell the user how to produce it. On return, validate the supplied artifact or record that this CI cannot produce the requested version and move to source fallback.
-- `auto`: inspect and fetch the CI into an isolated workspace, then invoke its `scripts/build_in_docker.sh` with the expected version. The host-side wrapper is permitted solely to orchestrate container builds; inspect its paths and arguments first. It must not compile/install dependencies on the host. Validate `dists/` contents. A failed CI candidate is rejected, not repeatedly repaired.
+- `auto`: fetch the CI into an isolated workspace and follow the [wrapper interface](references/sources.md#general-binaries-native-modules-libraries-and-distribution-packages). Inspect paths and arguments first. The host wrapper may only orchestrate containers, never compile or install dependencies on the host. Validate outputs; reject failed CI candidates rather than repeatedly repairing them.
 
 Do not trigger remote workflows or publish releases.
 
@@ -82,6 +80,6 @@ For a justified source fallback, use the authoritative revision in a separate de
 
 ## Record and return
 
-Update `resources` with searches, accepted/rejected candidates, source revision, produced output and execution references. Keep current choices in `decisions` and the next action in `checkpoint`. Reconcile finished commands using `execution_reviews`. For external generation, save expected input, reason, validation and resume point in `waiting`; preserve it until the supplied path is actually validated. Hand tracked-file changes to `building-first`, resume the original consumer and record its actual consuming test; producing the dependency alone does not prove integration.
+Update `resources` with selected revision, output and execution references; save choices in `decisions`, next action in `checkpoint` and interpretations in `execution_reviews`. Keep external waits until the supplied input is validated. Hand tracked changes to `building-first`, then test and record the original consumer separately from the producer.
 
 For accepted source-built or prepared outputs, preserve the required setup, effective inputs/modifications, output locations and consumer interface. Keep candidate-search history in task records; reusable experience describes only the accepted resource path. Missing independent reproduction context must remain explicit.

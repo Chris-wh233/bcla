@@ -7,9 +7,9 @@ These are discovery endpoints, not assertions of current artifact availability. 
 1. `https://cloud.loongnix.cn/releases/loongarch64`
 2. `https://github.com/loongarch64-releases`
 
-Search the missing component, not only the top-level project. For example, search lightningcss itself and its locked version. Inspect both Releases and the CI repository. Directory names may differ from upstream naming; inspect archive content rather than rejecting on filename alone.
+Search the missing component, not only the top-level project. For example, search lightningcss itself and its locked version. Inspect Releases and CI unless the user excluded the respective search. Directory names may differ from upstream naming; inspect archive content rather than rejecting on filename alone.
 
-For `loongarch64-releases`, use the manual/auto behavior in the main Skill. The container wrapper is `scripts/build_in_docker.sh`; inspect its real interface and expect outputs under `dists/`. An absent exact-version Release is not proof that the repository's CI cannot produce it.
+For `loongarch64-releases` automatic CI, inspect the repository's actual `scripts/build_in_docker.sh` interface, pass the expected version and validate outputs under `dists/`.
 
 ## LuaJIT 2.1
 

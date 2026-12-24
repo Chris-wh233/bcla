@@ -1,12 +1,10 @@
 # BCLA task protocol
 
-`environment_cleanup(task_id)` is an explicit-user-request operation. The existing environments table is the cleanup inventory: newly ensured containers store their full container_id. The tool excludes adopted containers, checks the task label and image identity, stops/removes helpers by ID, and records cleaned_at/cleanup_status. Legacy records without IDs are resolved by exact name and verified before removal. Missing containers are treated as already absent; failures are reported per environment. No workspace, image or volume deletion is performed. The response includes workspace and workspace_preserved. Repeated cleanup is supported. Cleaned environments require a new name and bootstrap on resume.
-
 All tools are supplied by `bcla`. They store facts or run commands and never select the next Skill. The model owns technical judgments and success verification.
 
 ## Task selection and checkpoints
 
-Read [server routing](architecture.md#服务器路由) before task operations. Keep returned server identity with task/execution/file references; credentials do not belong in tool arguments.
+Keep the [selected server and instance](architecture.md#服务器路由) with task/execution/file references. Never pass credentials in tool arguments.
 
 Use `task_open(action=create, goal={...}, request_key=..., server_id=..., session_id=...)` to create. Include kind (`image` or `artifact`), repository, requested version, target names, selected packaging route and compatibility constraints; resolve commit when fetched. Artifact targets describe formats/files and required behavior, not a mandatory final image. Older goals without kind are interpreted from recorded requests (historical image tasks stay images). Options may include `release_ci_mode` (manual/auto, default manual) and `kb_publication` (local-commit/push-main, default local-commit). Omit unknown session identity rather than guessing. Reuse creation request_key on a lost response; changed inputs require a new key.
 
@@ -28,7 +26,7 @@ Writable fields:
 | result | Final artifacts/images, tests, successful executions, accepted files, omissions |
 | execution_reviews | Map of finished execution ID to nonempty interpretation text |
 
-Goal changes require an explanatory note; reserve them for factual clarification or explicit user revisions. The store cannot verify user intent. Current progress and next action belong in checkpoint, choices in decisions, and resource acquisition/verification in resources.
+Goal changes require an explanatory note; reserve them for factual clarification or explicit user revisions. The store cannot verify user intent.
 
 A WAITING_FOR_USER record requires all four waiting fields above. On valid resumption set status ACTIVE and waiting null together. Task status does not stop running processes; inspect and intentionally stop obsolete work before pausing if necessary. SUCCEEDED is the model's recorded conclusion, not a tool-certified state.
 
@@ -36,17 +34,17 @@ If storage fails, report the failure and preserve the intended checkpoint in the
 
 ## Task working memory
 
-`task_context(task_id)` returns goal, revision, status, checkpoint, decisions, resources, waiting, running executions and up to ten unreviewed results. Task-bound MCP responses include this context. Summaries are bounded and explicitly marked when truncated; use task_open(get) and task_read for full records and history.
+Task-bound responses normally include `context`: goal, revision, status, checkpoint, decisions, resources, waiting, running executions and up to ten unreviewed results. Use `task_context(task_id)` for a fresh summary when needed. For truncated fields or missing detail, use `task_open(get)` for the full record and `task_read` for history. Before replacing arrays, obtain their complete current values.
 
 Each execution captures the task revision at reservation. Interpret finished results with `execution_reviews={"exec-...":"Missing generator binary; reassess output generation"}` and update the relevant task fields in the same checkpoint. Reviews cannot reference another task or a running execution. A changed status/exit/end time makes a result unreviewed again. Reading logs alone does not acknowledge results. Exit zero does not certify artifact validity.
 
-Older tasks retain historical nodes, paths and execution metadata as read-only reference data. No graph is generated, validated or maintained. Context reports `legacy_notes_available` when historical nodes exist; inspect task_open(get) to recover their facts before resuming. Save current conclusions in checkpoint/resources/decisions. Historical metadata and events are preserved on save; no bulk database migration is needed.
+When `legacy_notes_available` is true, recover historical node/path evidence from `task_open(get)` before resuming. Keep these notes read-only; save current facts in task-level fields.
 
 ## Environments and execution
 
-Use image_pull then execution_read until pull completion. environment_ensure expects a local image and creates/reuses a helper with same-path workspace mount, Docker socket and high nofile. Call environment_bootstrap for a new helper and verify completion before project commands. Supplied containers are adopted without package changes; they must be running and mount the task workspace read-write at its exact host path.
+Unless using a supplied local image, call `image_pull` and poll `execution_read` to completion. For a local Linux LoongArch64 image, `environment_ensure` creates/reuses a helper with same-path workspace mount, Docker socket and high nofile. Call `environment_bootstrap` for newly created helpers and verify completion before project commands. Adopt supplied running containers without package changes; require the exact workspace path mounted read-write.
 
-environment_exec accepts task_id, environment_id, command, request_key, optional cwd, variables, direct and timeout_seconds. The shell is `/bin/sh`. It returns immediately with an execution record. Poll execution_read with bounded byte offsets; keep meaningful updates to the user while waiting. Commands can continue across an MCP restart or model turn.
+environment_exec accepts task_id, environment_id, command, request_key, optional cwd, variables, network_route, direct and timeout_seconds. The shell is `/bin/sh`. It returns immediately with an execution record. Poll execution_read with bounded byte offsets; keep meaningful updates to the user while waiting. Commands can continue across an MCP restart or model turn.
 
 environment_exec and image_pull also accept optional `checkpoint={"expected_revision":N,"changes":{...},"note":"..."}`. The checkpoint and new execution reservation commit in one transaction before launching the process. Invalid updates/conflicts launch nothing. Reusing a request_key returns the original execution and does not reapply the bundled checkpoint. Use task_checkpoint separately for a new decision about an existing execution. If reservation succeeds but process launch is interrupted, recover the existing record and inspect actual processes rather than assuming no side effects.
 
@@ -69,3 +67,7 @@ For image targets, record effective runtime base reference, known digest, family
 Temporary generator changes must be saved before restoration if their outputs are accepted. Reference exact patch/config, producing execution, input commit and artifact in resources; include accepted file and execution references in the final result. A later clean checkout is not reproduction evidence. Before clearing waiting, validate the actual supplied artifact and save that evidence in resources, then return to its consumer. Persistence only checks record structure; these technical judgments belong to the model and Skills.
 
 Data live at BCLA_HOME (default ~/.local/share/bcla). records.sqlite3 transactionally stores tasks/events/environments/executions; tasks/<id>/ contains workspace, accepted files, logs and a runtime lock. Retain the database and task directories together for backup.
+
+## Environment cleanup
+
+Only on explicit user request, resolve the task and call `environment_cleanup(task_id)`. It stops and removes registered task-owned helpers by recorded ID after checking task label and image identity (exact name lookup for legacy records without IDs), skipping adopted containers; it never deletes workspaces, volumes or images. Report failures/skips and the returned workspace path. Cleanup is repeatable and does not change task status. Resume with a new helper name, bootstrap and fresh request keys for new commands.

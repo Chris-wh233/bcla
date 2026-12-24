@@ -22,14 +22,14 @@ Run on a user request to export a build project, including natural language rout
 
 ## Recover the accepted build
 
-- When available, discover BCLA's read tools: `task_open`, `task_context`, `task_read`, `execution_read`, and `task_file(action=read)`. Read the result, accepted Dockerfiles/file references, successful commands, logs, and test evidence. Follow recorded workspace/log paths rather than assuming a fixed task-store layout.
+- Start with the selected task's result and successful execution references. Read accepted Dockerfiles via `task_file(action=read)`, commands, relevant log slices and test evidence. Use recorded paths and fetch additional context/history only for missing facts.
 - If BCLA tools are unavailable, report the connection/evidence gap; do not fall back to a client-side task store for a remote task. Explicitly downloaded matching metadata/files/logs may supply read-only evidence, but workspace contents alone do not establish task ownership or success. Distinguish accepted files from experiments using recorded hashes, commits, build commands, image IDs and successful consumer results. Do not reconstruct missing files from conversational recollection. A changed workspace file is not automatically the accepted one.
 - Recover every delivered final-image target and the exact artifacts each consumes. Record provenance while working: source/commit or release URL, whether independently native-built, necessary patches, consumer, and destination path. Also identify upstream-documented intermediate images that this task actually built.
 - Recover the successful invocation as well as the Dockerfile: context root, selected Dockerfile and target stage, platform, build arguments, named contexts and actual base-image references. Preserve required LCR overrides even when Dockerfile ARG defaults still name upstream images. Translate task-local paths into exported inputs; report unrecoverable external contexts or prerequisites. Exclude credentials and regional proxy settings.
 - Use the task evidence directly; do not substitute an older knowledge-base recipe. Do not mutate task status, accepted evidence, source workspace, or knowledge base. Do not clean up task directories as part of this export.
 - Resolve only missing essentials. If an accepted artifact, patch, or image relationship cannot be recovered, identify the precise gap; do not silently omit a target or claim the export is complete.
 
-Export file assembly, evidence reads, artifact transfer, safe local preparation and static checks may run on the host. Keep the original workspace and accepted evidence read-only. Any separately requested compilation or real image build/test follows BCLA's helper-container rules. Recovering files from an existing image may use a temporary stopped container; remove only that export-created container afterward. Do not bootstrap or alter original helpers merely to export files.
+Export file assembly, evidence reads, artifact transfer, safe local preparation and static checks may run on the host. Any separately requested compilation or real image build/test follows BCLA's helper-container rules. Recovering files from an existing image may use a temporary stopped container; remove only that export-created container afterward. Do not bootstrap or alter original helpers merely to export files.
 
 ## Decide what belongs in the project
 
@@ -46,7 +46,6 @@ Actual task provenance determines handling; size, filename and cache location do
 | Artifact already built inside a retained Dockerfile stage | Keep that build and its stage-to-stage transfer; do not invent an external native-build prerequisite. |
 | Small adapted upstream support file or locally authored script/configuration | Include only the inputs actually used by preparation/build; adapted upstream files follow the patch rules below. Preserve required licenses. |
 
-- A separately built `.jar`, archive, library, or executable follows its actual production history; filename extension alone cannot determine placement. Do not replace it with an upstream download or a new unverified source build.
 - Include accepted task-authored small scripts/configuration with their actual origin when no upstream original exists; do not invent an upstream baseline or patch for an originally local file.
 - Copy accepted task-built or externally generated outputs from workspace/artifact locations or recover the exact consumed bytes from the recorded build environment/image if needed. Preserve executable modes, symlinks, and required companion files. A local archive may preserve directory-shaped payloads, paths/modes/links and original install locations. Keep provenance in task evidence/delivery; do not fabricate a download URL.
 - Use versioned releases or commit-pinned raw/source URLs. Verify new URLs refer to the correct artifact and target architecture. If the recorded source requires unavailable credentials, has expired or cannot be identified, report the gap; do not relabel a download as task-built or upload native outputs to create a download route.
@@ -70,7 +69,7 @@ Each such child directory has the same flat structure, its own Dockerfile(s), Ma
 
 ## Generate the Makefile and patches
 
-Start with [assets/Makefile](assets/Makefile), which preserves the user's original template. Fill `ORGANIZATION`, `REPOSITORY`, and `TAG` from the accepted image identity and user choices. Retain `REGISTRY ?= lcr.loongnix.cn`, `LATEST ?= false`, both proxy build arguments, `default: image`, and explicit `image`/`push` behavior. If identity is missing, resolve it before claiming the project is ready.
+Start with [assets/Makefile](assets/Makefile). Fill `ORGANIZATION`, `REPOSITORY` and `TAG` from verified image identity and user choices; resolve gaps before delivery. Preserve the template's registry and latest defaults, proxy arguments and default/image/push behavior.
 
 - `make` builds all final images owned by this Makefile; `make push` pushes every corresponding versioned tag. With `LATEST=true`, tag and push each corresponding `:latest`. Keep distinct repositories for targets that need distinct latest tags; never have two targets overwrite the same image reference. Pushing is a separate operation, not a build side effect.
 - Keep the supplied template asset intact. In generated Makefiles, ensure shell blocks containing several tag/push commands propagate every failure, for example with `set -e` inside the latest block.
@@ -89,4 +88,4 @@ Use existing task records for detailed input provenance and evidence references 
 - Verify remote-download substitutions preserve version, architecture, destination, extraction, permissions and applicable upstream/user-required checks. Check all final targets and qualifying intermediate projects are present, with collision-free versioned/latest tags.
 - Run safe local preparation when present; compare patched outputs with the accepted versions. Check that rebuilding from the baseline and repeating preparation work. Inspect `make -n image`, `make -n push`, and `make -n push LATEST=true` for each independent project without invoking Docker or recursive Make side effects. A dry run is not a build or a push test.
 - Project generation alone does not authorize a real build or push test. If the user requests an actual build, test the exported context under that authorization. Never infer registry publication from the existence of a `push` target.
-- Read and follow [result output](../../docs/result-output.md) for completion or failure reporting. Separate evidence that the original BCLA build succeeded from checks performed on the exported project.
+- Apply [result output](../../docs/result-output.md): common rules, generation/flat project template and truthfulness exceptions. Separate evidence that the original BCLA build succeeded from checks performed on the exported project.
