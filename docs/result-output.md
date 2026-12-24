@@ -96,4 +96,5 @@ For an incomplete export use `扁平项目生成：未完成`, give `原因：` 
 
 - On pause, cancellation or waiting, if task work is still running or its stop state is unknown, add `后台执行：` before the workspace line, or after the wait request. Report what remains or could not be confirmed; do not infer process termination from task status. Do not invent stopped/completed states after a forced interruption that left no opportunity to check.
 - If persistence fails, add `记录保存：未成功；<failure and intended checkpoint/resume information>`. Distinguish the actual execution outcome from the unsaved intended status; never claim the saved state changed.
+- If automatic stopping failed or is unconfirmed, add `环境提示：` before the workspace line with the issue and next action. Preserve the actual task outcome; avoid duplicating background details.
 - Never claim cleanup or publication without evidence. Necessary failure details override brevity; otherwise keep technical evidence and internal execution IDs in task records rather than the closing summary.

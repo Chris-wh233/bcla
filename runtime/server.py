@@ -53,7 +53,7 @@ class Server(MCPServer):
                 return {"tasks": self.store.list(args.get("session_id") or session_id)}
             raise ValueError("Unknown action")
         if name == "task_checkpoint":
-            return self.store.checkpoint(**args)
+            return self.runtime.checkpoint(**args)
         if name == "task_read":
             kind = args.pop("kind")
             if kind == "events":

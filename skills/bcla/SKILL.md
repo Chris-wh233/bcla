@@ -58,6 +58,7 @@ An explicit source-build requirement settles acquisition only for the named arti
 
 Briefly identify the applicable Skill and why. Naming it does not perform its checks. Network errors do not prove missing packages or source defects.
 
+- For every container created directly during a build (including tests and extraction), pass `--label "bcla.task=$BCLA_TASK_ID" --label bcla.role=temporary` in helpers. Follow [container lifecycle](../../docs/task-protocol.md#environment-cleanup); remove temporary containers after use.
 - All project analysis, fetching, modifications, generation, compilation and tests run inside helpers. Host operations may handle task files, KB metadata, Docker lifecycle and input transfer.
 - For image tasks, find the official Dockerfile, including cross-repository references, or use the user-supplied source. Record URL/repository, commit, path and exact original bytes; ask and wait if unavailable. Artifact tasks use upstream/user build and packaging definitions, not a mandatory Dockerfile. Do not invent a replacement build route.
 - When adapting or finalizing a Dockerfile, apply [Dockerfile guidelines](../../docs/dockerfile-guidelines.md): preserve upstream stages and layout while allowing verified prebuilt resources to replace compilation inside the same stage.
@@ -94,7 +95,7 @@ For helper transport failures, use [my-proxy](../my-proxy/SKILL.md) if installed
 
 ## Completion
 
-Only on explicit request, follow [environment cleanup](../../docs/task-protocol.md#environment-cleanup). Never clean automatically.
+Finish required work before success. Use a standalone `task_checkpoint` for success or explicit cancellation; check `container_stop` for failures. Pause/wait preserves helpers. Only call [environment cleanup](../../docs/task-protocol.md#environment-cleanup) on explicit request.
 
 Continue while useful work remains within the user's request. End on a real pause, cancellation, interruption or verified completion; BCLA does not force Codex to continue after a turn ends.
 

@@ -145,6 +145,7 @@ class Runtime:
                         raise ValueError("Container name collision")
                 else:
                     self.docker_call("create", "--name", container, "--label", "bcla.task=" + task_id,
+                                     "--label", "bcla.role=helper",
                                      "--ulimit", "nofile=1048576:1048576", "--user", "0:0",
                                      "--mount", f"type=bind,source={task['workspace']},target={task['workspace']}",
                                      "--mount", "type=bind,source=/var/run/docker.sock,target=/var/run/docker.sock",
@@ -161,54 +162,81 @@ class Runtime:
             self.store.put_record("environments", task_id, environment)
             return environment
 
-    def cleanup(self, task_id):
-        """Remove only registered task-owned helpers; leave task files intact."""
-        task = self.store.get(task_id)
-        results = []
+    def checkpoint(self, task_id, **args):
+        # Serialize finalization with helper creation, launch and explicit cleanup.
         with self.lock(task_id):
-            for environment in self.store.records("environments", task_id):
-                item = dict(environment_id=environment["id"], container=environment["container"])
-                results.append(item)
-                if environment.get("adopted_container"):
+            previous = self.store.get(task_id)["status"]
+            task = self.store.checkpoint(task_id, **args)
+            if task["status"] != previous and task["status"] in {"SUCCEEDED", "CANCELLED"}:
+                try:
+                    task["container_stop"] = self._task_containers(task_id, remove=False)
+                except Exception as error:
+                    # The checkpoint is committed; never report a Docker failure as a failed save.
+                    task["container_stop"] = {"error": str(error)}
+            return task
+
+    def cleanup(self, task_id):
+        with self.lock(task_id):
+            task = self.store.get(task_id)
+            results = self._task_containers(task_id, remove=True)
+            return dict(task_id=task_id, workspace=task["workspace"], workspace_preserved=True,
+                        environments=results)
+
+    def _task_containers(self, task_id, remove):
+        # Labels discover candidates; records protect adopted containers and track helper reuse.
+        records = self.store.records("environments", task_id)
+        adopted = {value for env in records if env.get("adopted_container")
+                   for value in (env.get("container_id"), env["container"])}
+        helpers = {env.get("container_id") or env["container"]: env for env in records
+                   if not env.get("adopted_container") and not env.get("cleaned_at")}
+        ids = self.docker_call("ps", "-aq", "--no-trunc", "--filter", "label=bcla.task=" + task_id).split()
+        results = []
+        for cid in ids:
+            item = dict(container_id=cid)
+            results.append(item)
+            try:
+                info = json.loads(self.docker_call("container", "inspect", cid))[0]
+                name = info["Name"].lstrip("/")
+                labels = info["Config"].get("Labels") or {}
+                item.update(container=name, role=labels.get("bcla.role"))
+                if info["Id"] != cid or labels.get("bcla.task") != task_id:
+                    raise ValueError("Container ID or task label mismatch")
+                if cid in adopted or name in adopted:
                     item["status"] = "skipped_external"
                     continue
-                if environment.get("cleaned_at"):
-                    item["status"] = "already_cleaned"
-                    continue
-                try:
-                    # Inventory lookup distinguishes absence from daemon/inspect failure.
-                    ids = self.docker_call("ps", "-aq", "--no-trunc").split()
-                    recorded_id = environment.get("container_id")
-                    if recorded_id and recorded_id not in ids:
-                        item["status"] = "already_absent"
-                    else:
-                        if not recorded_id:
-                            matches = self.docker_call("ps", "-aq", "--no-trunc", "--filter",
-                                                       "name=^/" + re.escape(environment["container"]) + "$").split()
-                            if not matches:
-                                item["status"] = "already_absent"
-                            elif len(matches) != 1:
-                                raise ValueError("Ambiguous legacy container identity")
-                            else:
-                                recorded_id = matches[0]
-                        if recorded_id:
-                            info = json.loads(self.docker_call("inspect", recorded_id))[0]
-                            if (info["Id"] != recorded_id or
-                                    info.get("Config", {}).get("Labels", {}).get("bcla.task") != task_id or
-                                    info["Image"] != environment["image_id"]):
-                                raise ValueError("Container ownership does not match environment record")
-                            environment["container_id"] = recorded_id
-                            self.store.put_record("environments", task_id, environment)
-                            self.docker_call("stop", "--time", "10", recorded_id)
-                            self.docker_call("rm", recorded_id)
-                            item.update(status="removed", container_id=recorded_id)
-                    environment["cleaned_at"] = now()
-                    environment["cleanup_status"] = item["status"]
-                    self.store.put_record("environments", task_id, environment)
-                except (ValueError, OSError, subprocess.SubprocessError, KeyError) as error:
-                    item.update(status="failed", error=str(error))
-        return dict(task_id=task_id, workspace=task["workspace"], workspace_preserved=True,
-                    environments=results)
+                env = helpers.get(cid) or helpers.get(name)
+                if env:
+                    item["environment_id"] = env["id"]
+                    if info["Image"] != env["image_id"]:
+                        raise ValueError("Helper image identity mismatch")
+                if info["State"]["Running"]:
+                    self.docker_call("stop", "--time", "10", cid)
+                    item["status"] = "stopped"
+                else:
+                    item["status"] = "already_stopped"
+                if remove:
+                    self.docker_call("rm", cid)
+                    item["status"] = "removed"
+            except (ValueError, OSError, subprocess.SubprocessError, KeyError, IndexError, TypeError) as error:
+                # A concurrent exit or --rm can remove the container between any two calls.
+                item.update(status="failed", error=str(error))
+
+        if remove or any(item["status"] == "failed" for item in results):
+            remaining = set(self.docker_call("ps", "-aq", "--no-trunc").split())
+            for item in results:
+                if item["status"] == "failed" and item["container_id"] not in remaining:
+                    item.update(status="already_absent")
+                    item.pop("error")
+            if remove:
+                for env in helpers.values():
+                    cid = env.get("container_id")
+                    if not cid:
+                        cid = next((item["container_id"] for item in results
+                                    if item.get("environment_id") == env["id"]), None)
+                    if cid and cid not in remaining:
+                        env.update(cleaned_at=now(), cleanup_status="removed")
+                        self.store.put_record("environments", task_id, env)
+        return results
 
     def execute(self, task_id, environment_id, command, request_key, cwd=None,
                 variables=None, direct=False, timeout_seconds=3600, checkpoint=None):
@@ -217,6 +245,7 @@ class Runtime:
             raise ValueError("command must be a nonempty shell script")
         merged = dict(environment["variables"])
         merged.update(self.variables(variables or {}))
+        merged["BCLA_TASK_ID"] = task_id
         if direct:
             merged.update({key: "" for key in PROXY_KEYS})
         # A fresh Docker client config prevents host proxy configuration from being forwarded into builds.

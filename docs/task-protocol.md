@@ -28,7 +28,7 @@ Writable fields:
 
 Goal changes require an explanatory note; reserve them for factual clarification or explicit user revisions. The store cannot verify user intent.
 
-A WAITING_FOR_USER record requires all four waiting fields above. On valid resumption set status ACTIVE and waiting null together. Task status does not stop running processes; inspect and intentionally stop obsolete work before pausing if necessary. SUCCEEDED is the model's recorded conclusion, not a tool-certified state.
+A WAITING_FOR_USER record requires all four waiting fields above. On valid resumption set status ACTIVE and waiting null together. Pausing or waiting does not stop running processes; inspect and intentionally stop obsolete work before pausing if necessary. SUCCEEDED is the model's recorded conclusion, not a tool-certified state.
 
 If storage fails, report the failure and preserve the intended checkpoint in the response. Do not change technical routes because recording them failed.
 
@@ -70,4 +70,8 @@ Data live at BCLA_HOME (default ~/.local/share/bcla). records.sqlite3 transactio
 
 ## Environment cleanup
 
-Only on explicit user request, resolve the task and call `environment_cleanup(task_id)`. It stops and removes registered task-owned helpers by recorded ID after checking task label and image identity (exact name lookup for legacy records without IDs), skipping adopted containers; it never deletes workspaces, volumes or images. Report failures/skips and the returned workspace path. Cleanup is repeatable and does not change task status. Resume with a new helper name, bootstrap and fresh request keys for new commands.
+Runtime labels managed helpers with `bcla.task=<task_id>` and `bcla.role=helper`. Helper commands receive `BCLA_TASK_ID`. For direct Docker run/create during builds use `--label "bcla.task=$BCLA_TASK_ID" --label bcla.role=temporary`; names are unrestricted. Prefer --rm, explicitly stop background tests and remove extraction containers after use, including on errors. Use supported third-party label options without rewriting upstream workflows. Never label user-owned containers or bake task identity into images.
+
+Use standalone task_checkpoint to enter SUCCEEDED or CANCELLED, never a bundled launch checkpoint. After commit the server stops matching running containers without requesting deletion (--rm may remove them). Check container_stop; errors do not undo the task outcome. Pause, waiting or loss of the Agent connection does not trigger this. Verify independent workloads separately.
+
+Only on explicit request, resolve the task and call environment_cleanup(task_id). Check active workloads first. It stops and removes containers by exact task label, including older helpers without role, excluding adopted containers. Report failures/skips and returned workspace path. Never infer ownership of unlabeled containers. Cleanup is repeatable, preserves workspace, images, volumes and task status. After removal use a new helper name, bootstrap and fresh request keys.

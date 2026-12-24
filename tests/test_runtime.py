@@ -112,6 +112,7 @@ class TaskTests(unittest.TestCase):
         with patch.object(runtime, "launch", return_value={}) as launch:
             runtime.execute(self.task_id, environment["id"], "cat Dockerfile", "inspect", direct=True)
             argv = launch.call_args.args[1]
+        self.assertIn("BCLA_TASK_ID=" + self.task_id, argv)
         self.assertIn("HTTP_PROXY=", argv)
         self.assertIn("GOPROXY=https://goproxy.cn,direct", argv)
         self.assertIn("DOCKER_CONFIG=/tmp/bcla-docker-client", argv)
@@ -129,6 +130,7 @@ class TaskTests(unittest.TestCase):
         create = next(call for call in calls if call[0] == "create")
         self.assertTrue(result["container"].startswith("bcla-"))
         self.assertIn("bcla.task=" + self.task_id, create)
+        self.assertIn("bcla.role=helper", create)
         self.assertIn("nofile=1048576:1048576", create)
         self.assertIn("type=bind,source=/var/run/docker.sock,target=/var/run/docker.sock", create)
         self.assertIn(f"type=bind,source={self.task['workspace']},target={self.task['workspace']}", create)
@@ -154,41 +156,75 @@ class TaskTests(unittest.TestCase):
         self.store.put_record("environments", self.task_id, environment)
         marker = Path(self.task["workspace"]) / "keep.txt"
         marker.write_text("retained")
+        ids = {cid, "b" * 64}
         def docker(*args):
             if args[0] == "ps":
-                return cid
-            if args[0] == "inspect":
-                return json.dumps([dict(Id=cid, Image="sha256:image",
-                                        Config={"Labels": {"bcla.task": self.task_id}})])
+                return " ".join(ids)
+            if args[0] == "container":
+                labels = {"bcla.task": self.task_id}
+                if args[-1] != cid:
+                    labels["bcla.role"] = "temporary"
+                return json.dumps([dict(Id=args[-1], Name="/"+args[-1], Image="sha256:image",
+                                        State={"Running": args[-1] == cid}, Config={"Labels": labels})])
+            if args[0] == "rm":
+                ids.remove(args[-1])
             return ""
         with patch.object(runtime, "docker_call", side_effect=docker) as call:
             result = runtime.cleanup(self.task_id)
-            self.assertEqual(result["environments"][0]["status"], "removed")
+            self.assertEqual([e["status"] for e in result["environments"]], ["removed", "removed"])
+            call.assert_any_call("ps", "-aq", "--no-trunc", "--filter", "label=bcla.task="+self.task_id)
             call.assert_any_call("stop", "--time", "10", cid)
-            call.assert_any_call("rm", cid)
-            call.reset_mock()
-            self.assertEqual(runtime.cleanup(self.task_id)["environments"][0]["status"], "already_cleaned")
-            call.assert_not_called()
+            self.assertTrue(self.store.record("environments", self.task_id, environment["id"])["cleaned_at"])
+            self.assertEqual(runtime.cleanup(self.task_id)["environments"], [])
         self.assertEqual(marker.read_text(), "retained")
         self.assertEqual(result["workspace"], self.task["workspace"])
         self.assertEqual(self.store.get(self.task_id)["status"], "ACTIVE")
 
     def test_cleanup_refuses_mismatched_ownership_and_skips_adopted(self):
         runtime = Runtime(self.store)
-        cid = "b" * 64
-        for suffix, adopted in [("d", None), ("e", "user-helper")]:
-            self.store.put_record("environments", self.task_id,
-                                  dict(id="env-" + suffix * 32, container="helper", container_id=cid,
-                                       image_id="sha256:image", adopted_container=adopted))
+        adopted, wrong, gone = ("a"*64, "b"*64, "c"*64)
+        self.store.put_record("environments", self.task_id, dict(id="env-" + "e"*32,
+            container="user-helper", container_id=adopted, adopted_container="user-helper"))
         def docker(*args):
+            cid = args[-1]
             if args[0] == "ps":
-                return cid
-            if args[0] == "inspect":
-                return json.dumps([dict(Id=cid, Image="sha256:image", Config={"Labels": {"bcla.task": "another-task"}})])
+                return " ".join([adopted, wrong, gone] if "--filter" in args else [adopted, wrong])
+            if args[0] == "container":
+                owner = "other" if cid == wrong else self.task_id
+                return json.dumps([dict(Id=cid, Name="/"+cid, State={"Running":True},
+                                        Config={"Labels":{"bcla.task":owner}})])
+            if cid == gone and args[0] == "stop":
+                return ""
+            if cid == gone and args[0] == "rm":
+                raise ValueError("No such container")
             self.fail("Unexpected destructive Docker call")
         with patch.object(runtime, "docker_call", side_effect=docker):
             result = runtime.cleanup(self.task_id)
-        self.assertEqual({e["status"] for e in result["environments"]}, {"failed", "skipped_external"})
+        self.assertEqual([e["status"] for e in result["environments"]],
+                         ["skipped_external", "failed", "already_absent"])
+
+    def test_stop_only_on_committed_terminal_transition(self):
+        server = Server(self.store)
+        def save(status, revision):
+            return server.call("task_checkpoint", dict(task_id=self.task_id, expected_revision=revision,
+                               changes={"status": status}))
+        with patch.object(server.runtime, "docker_call", side_effect=ValueError("offline")) as docker:
+            save("PAUSED", 1)
+            with self.assertRaisesRegex(ValueError, "REVISION_CONFLICT"):
+                save("SUCCEEDED", 1)
+            docker.assert_not_called()
+            self.assertIn("offline", save("SUCCEEDED", 2)["container_stop"]["error"])
+            self.assertEqual(self.store.get(self.task_id)["status"], "SUCCEEDED")
+            save("SUCCEEDED", 3)
+            docker.assert_called_once()
+            save("ACTIVE", 4)
+            save("CANCELLED", 5)
+            self.assertEqual(docker.call_count, 2)
+
+    def test_finish_cannot_be_bundled_with_launch(self):
+        with self.assertRaisesRegex(ValueError, "task_checkpoint"):
+            self.store.reserve_execution(self.task_id, {}, dict(expected_revision=1, changes={"status":"CANCELLED"}))
+        self.assertEqual(self.store.get(self.task_id)["revision"], 1)
 
     def test_mcp_initialization_and_errors(self):
         server = Server(self.store)

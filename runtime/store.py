@@ -174,6 +174,8 @@ class Store:
                 if not isinstance(checkpoint, dict) or set(checkpoint) - {"expected_revision", "changes", "note"}:
                     raise ValueError("Invalid bundled checkpoint")
                 task = self._checkpoint(db, task_id, **checkpoint)
+                if checkpoint["changes"].get("status") in ("SUCCEEDED", "CANCELLED"):
+                    raise ValueError("Use task_checkpoint to finish a task, not an execution launch")
             else:
                 row = db.execute("SELECT body FROM tasks WHERE id=?", (task_id,)).fetchone()
                 if row is None:
