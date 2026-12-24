@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "default_server": null,
+  "servers": {
+    "localhost": {
+      "transport": "local-docker",
+      "container": "bcla-server",
+      "description": "本机"
+    },
+    "builder-01": {
+      "transport": "ssh-docker",
+      "host": "build-host",
+      "container": "bcla-server",
+      "auth": { "method": "agent" },
+      "description": "1号构建机"
+    }
+  }
+}

@@ -11,8 +11,8 @@ Add `GOPROXY=https://goproxy.cn,direct` to `environment_ensure.variables`. If th
 
 For a real transport error:
 
-1. If a generic HTTP/HTTPS/ALL proxy affected the request, retry the same command once with `direct=true`, retaining the Go module route.
-2. If reaching goproxy.cn still fails, or no generic proxy applied, retry once with command-scoped `GOPROXY=direct`, clearing the failed generic proxy as necessary.
+1. Follow the main Skill's helper network retry rule once, retaining the Go module route.
+2. If reaching goproxy.cn still fails, retry once with command-scoped `GOPROXY=direct` before considering a pause.
 3. If both routes fail, preserve the evidence and let the main Skill pause or choose a justified alternate resource. Do not cycle routes indefinitely.
 
 The comma-separated fallback does not automatically handle every network error. Do not confuse transport failures with missing modules, invalid versions or checksum failures, and do not disable module integrity checks.

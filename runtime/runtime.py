@@ -231,9 +231,9 @@ class Runtime:
                            cwd=cwd or environment["workspace"], direct=direct,
                            transient_environment_keys=sorted(merged))
 
-    def bootstrap(self, task_id, environment_id, request_key, direct=False):
+    def bootstrap(self, task_id, environment_id, request_key, direct=False, variables=None):
         return self.execute(task_id, environment_id, BOOTSTRAP, request_key,
-                            direct=direct, timeout_seconds=1800)
+                            direct=direct, variables=variables, timeout_seconds=1800)
 
     def poll(self, task_id, execution_id, offset=0, limit=12000):
         job = self.store.record("executions", task_id, execution_id)

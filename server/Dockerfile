@@ -1,9 +1,9 @@
-ARG BASE_IMAGE=lcr.loongnix.cn/library/debian:forky@sha256:f5ef929388a56fb070c8c86cd572e70b0241f13a227c624c36260ef067f43d2b
+ARG BASE_IMAGE=lcr.loongnix.cn/library/debian:forky
 FROM ${BASE_IMAGE}
 
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        python3 ca-certificates curl git docker-cli ripgrep tar \
+        python3 ca-certificates curl git docker-cli ripgrep tar make patch bash \
     && rm -rf /var/lib/apt/lists/* \
     && python3 -c 'import sys; assert sys.version_info >= (3, 10), sys.version' \
     && docker --version
@@ -17,25 +17,25 @@ WORKDIR /opt/bcla
 COPY .codex-plugin/ ./.codex-plugin/
 COPY .mcp.json README.md install.sh uninstall.sh ./
 COPY runtime/ ./runtime/
+COPY server/ ./server/
 COPY scripts/ ./scripts/
 COPY skills/ ./skills/
 COPY docs/ ./docs/
 COPY tests/ ./tests/
-COPY remote/container/entrypoint.sh /usr/local/bin/bcla-remote-entrypoint
-COPY remote/container/stdio.sh /usr/local/bin/bcla-remote-stdio
-COPY remote/container/healthcheck.py /usr/local/bin/bcla-remote-healthcheck
-COPY remote/container/call.py /usr/local/bin/bcla-remote-call
-COPY remote/docs/session.md /opt/bcla/docs/remote-session.md
-RUN chmod 0755 /usr/local/bin/bcla-remote-*
+COPY server/container/entrypoint.sh /usr/local/bin/bcla-server-entrypoint
+COPY server/container/stdio.sh /usr/local/bin/bcla-server-stdio
+COPY server/container/healthcheck.py /usr/local/bin/bcla-server-healthcheck
+RUN chmod 0755 /usr/local/bin/bcla-server-*
 
 ARG BCLA_REVISION=unknown
 ARG BCLA_VERSION=2.0.0
-LABEL org.opencontainers.image.title="BCLA Remote" \
+LABEL org.opencontainers.image.authors="wuhao <wuhao01@loongson.cn>" \
+      org.opencontainers.image.title="BCLA Server" \
       org.opencontainers.image.description="Shared BCLA stdio MCP runtime for a native LoongArch64 Docker host" \
       org.opencontainers.image.version="${BCLA_VERSION}" \
       org.opencontainers.image.revision="${BCLA_REVISION}"
 
 HEALTHCHECK --interval=30s --timeout=15s --start-period=10s --retries=3 \
-    CMD ["python3", "/usr/local/bin/bcla-remote-healthcheck"]
-ENTRYPOINT ["/usr/local/bin/bcla-remote-entrypoint"]
+    CMD ["python3", "/usr/local/bin/bcla-server-healthcheck"]
+ENTRYPOINT ["/usr/local/bin/bcla-server-entrypoint"]
 CMD ["sleep", "infinity"]

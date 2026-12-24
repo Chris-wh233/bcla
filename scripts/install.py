@@ -6,6 +6,7 @@ import datetime
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -18,10 +19,16 @@ def copy_plugin(source, destination):
     def exclude(directory, names):
         result = set(ignored(directory, names))
         if Path(directory).resolve() == source:
-            result.update({"remote", "dist"})
+            result.update({"server", "dist"})
         return result
 
-    return shutil.copytree(source, destination, dirs_exist_ok=True, ignore=exclude)
+    result = shutil.copytree(source, destination, dirs_exist_ok=True, ignore=exclude)
+    server_readme = source / "server" / "README.md"
+    if server_readme.is_file():
+        documentation = Path(destination) / "server"
+        documentation.mkdir(exist_ok=True)
+        shutil.copy2(server_readme, documentation / "README.md")
+    return result
 
 
 def prepare(source, home):
@@ -61,8 +68,29 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--home", default=os.environ.get("BCLA_HOME", "~/.local/share/bcla"))
     parser.add_argument("--prepare-only", action="store_true")
+    parser.add_argument("--servers-file", default=os.environ.get("BCLA_SERVERS_FILE", "~/.config/bcla/servers.json"))
     args = parser.parse_args()
     marketplace, package = prepare(Path(__file__).resolve().parents[1], args.home)
+    config = Path(args.servers_file).expanduser()
+    config.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with config.open("x") as handle:
+            handle.write(json.dumps(dict(schema_version=1, default_server=None, servers={}), indent=2) + "\n")
+        config.chmod(0o600)
+    except FileExistsError:
+        pass
+    mcp_path = package / ".mcp.json"
+    mcp = json.loads(mcp_path.read_text())
+    mcp["mcpServers"]["bcla"]["args"] = ["./gateway/main.py", "--config", str(config.resolve())]
+    configured = json.loads(config.read_text())
+    credential_envs = []
+    for server in configured.get("servers", {}).values():
+        key = server.get("auth", {}).get("password_env")
+        if isinstance(key, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
+            credential_envs.append(key)
+    mcp["mcpServers"]["bcla"]["env_vars"] = sorted(set(mcp["mcpServers"]["bcla"]["env_vars"] + credential_envs))
+    mcp_path.write_text(json.dumps(mcp, indent=2) + "\n")
+    print(f"Servers: {config} (configure a server before building; no server was deployed)", flush=True)
     print(f"Package: {package}\nMarketplace: {marketplace}", flush=True)
     if not args.prepare_only:
         subprocess.run(["codex", "plugin", "marketplace", "add", str(marketplace)], check=True)

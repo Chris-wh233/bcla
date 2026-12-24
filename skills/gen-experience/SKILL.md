@@ -7,6 +7,8 @@ description: "On explicit user request, generate verified image or artifact reci
 
 Run only on explicit request for an unambiguously selected `SUCCEEDED` task. Read result, resources, decisions, accepted files and successful execution/test evidence. The store records success; it does not certify it. Recover missing evidence only from actual matching files, commits or logs, not conversation or guessed commands. Report gaps without changing task status.
 
+Apply [server routing](../../docs/architecture.md#服务器路由): use the task's original server/instance, service_file and service_exec for KB/files/Git/index work. BCLA_HOME and shared scripts/assets are server-side; use BCLA_PLUGIN_ROOT there. A requested client-side copy needs explicit download, not local access to a remote path.
+
 If installed, apply the sibling `no-extra-checksums` Skill during generation and reporting. Its absence does not block generation; internal `files.sha256` metadata remains required by the recipe format.
 
 Read [recipe format](references/recipe.md) and [knowledge layout](../../docs/knowledge-layout.md). Distinguish root deliverables from inputs and verify what was actually produced:

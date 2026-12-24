@@ -9,7 +9,9 @@ Use the current Codex conversation and model. Codex owns the agent loop; Skills 
 
 Read [the task protocol](../../docs/task-protocol.md) before creating or resuming a task. Tools come from this plugin's `bcla` MCP server. Use this plugin's sibling Skills.
 
-If installed, apply the sibling `no-extra-checksums` Skill throughout task execution, file generation and result reporting. Its absence does not block work. Optional proxy overlays are selected when provisioning helpers.
+Follow [server routing](../../docs/architecture.md#服务器路由) for every task and derived operation. New tasks use an explicit server, then the configured default; otherwise list servers and ask. Probe actual identity/readiness before building. Resume only the original server/instance; never fall back to the client machine or change a global current-server. Server paths, knowledge and images belong to that server; use service tools and explicit transfers, not client shell/file tools, for them.
+
+If installed, apply the sibling `no-extra-checksums` Skill throughout task execution, file generation and result reporting. Its absence does not block work. The gateway selects helper networking per command. Never set generic proxy variables manually or forward them into Docker builds, smoke tests, deliverables, recipes or exports. Check final images for leaks before acceptance.
 
 ## Enter or resume
 
@@ -30,6 +32,8 @@ During initial analysis, inspect the requested version's upstream documentation 
 Record the selected route in task constraints before acquisition/build execution; changing it requires user agreement. Resource-first acquisition still applies within that route: choosing a package format does not require compiling it.
 
 ## Decide acquisition before construction
+
+Users may explicitly skip knowledge-base, prebuilt-artifact or CI searches, individually or all together, for the task or specified inputs. Record the scope in task constraints and honor it throughout the task, including newly discovered dependencies within that scope; mark omitted searches as user-skipped, not absent. This overrides the corresponding search requirements below and in sibling Skills, not necessary source/build inspection, image lookup, compatibility/ABI checks, validation or user-decision pauses.
 
 A request for an image or artifact specifies a deliverable, not permission to assume its binaries must be compiled. Once identity and required inputs are known, read [fix-pkg-miss](../fix-pkg-miss/SKILL.md) and its [source references](../fix-pkg-miss/references/sources.md) for every required non-image artifact not already validated and available, unless explicitly requested from source. This includes the project's own binary/distribution, even if its official Dockerfile contains a compile stage or downloads an amd64 archive. Do this before choosing a source-build route, adding compilation stages, or installing a compiler stack for that artifact. Lightweight inspection to identify inputs remains allowed; no deliberate failing build is needed.
 
@@ -86,7 +90,7 @@ If saving a pause fails, report the persistence error and stop the current build
 
 On repeated equivalent failures, compare new evidence and scope. Stop repeating commands without a changed hypothesis; reassess or pause with a concrete reason. No hard attempt count or wall-time budget is imposed by BCLA. User-provided limits still apply.
 
-For transport errors, inspect effective HTTP/HTTPS/ALL proxy settings. If a proxy affected the failed destination, retry the same operation once with `direct=true` and any necessary command-local tool override. Keep TLS verification. Never change host/daemon/global configuration; a direct CLI retry cannot change a Docker daemon's own network route. Treat authorization, missing versions and checksums separately.
+For helper transport failures, use [my-proxy](../my-proxy/SKILL.md) if installed and server_probe reports a configured proxy. Otherwise use an available legitimate alternative; if required work remains blocked, save PAUSED with evidence and resume point, noting when no proxy is configured. Keep TLS verification. Never change host/daemon/global settings. SSH, service tools and Docker daemon pulls are outside helper routing; only retry a service tool directly if its own proxy caused the failure.
 
 ## Completion
 

@@ -6,7 +6,9 @@ All tools are supplied by `bcla`. They store facts or run commands and never sel
 
 ## Task selection and checkpoints
 
-Use `task_open(action=create, goal={...}, session_id=...)` to create. Include kind (`image` or `artifact`), repository, requested version, target names, selected packaging route and compatibility constraints; resolve commit when fetched. Artifact targets describe formats/files and required behavior, not a mandatory final image. Older goals without kind are interpreted from recorded requests (historical image tasks stay images). Options may include `release_ci_mode` (manual/auto, default manual) and `kb_publication` (local-commit/push-main, default local-commit). Omit unknown session identity rather than guessing.
+Read [server routing](architecture.md#服务器路由) before task operations. Keep returned server identity with task/execution/file references; credentials do not belong in tool arguments.
+
+Use `task_open(action=create, goal={...}, request_key=..., server_id=..., session_id=...)` to create. Include kind (`image` or `artifact`), repository, requested version, target names, selected packaging route and compatibility constraints; resolve commit when fetched. Artifact targets describe formats/files and required behavior, not a mandatory final image. Older goals without kind are interpreted from recorded requests (historical image tasks stay images). Options may include `release_ci_mode` (manual/auto, default manual) and `kb_publication` (local-commit/push-main, default local-commit). Omit unknown session identity rather than guessing. Reuse creation request_key on a lost response; changed inputs require a new key.
 
 Use `task_open(action=get, task_id=...)` for the current record. `task_open(action=list)` uses explicit session_id or supplied MCP thread metadata; otherwise it returns all tasks. Listing order is creation order (newest first), not last-update order. Never assume a listed task belongs to the current conversation without matching evidence. Task selection follows the invoking Skill.
 
@@ -50,9 +52,9 @@ environment_exec and image_pull also accept optional `checkpoint={"expected_revi
 
 Choose a stable request_key before submission. Reusing it returns the same execution, even if that execution failed. Use a new key only for an intentional new attempt; the same key with a different command is rejected. A STARTING execution without an eventual worker or an UNKNOWN/TIMED_OUT result needs process inspection, not blind resubmission. Killing the Docker client on timeout cannot guarantee the container process stopped.
 
-Helpers receive nonsecret overlays on every tool-mediated exec. direct=true masks standard HTTP/HTTPS/ALL proxy variables for one command; it does not modify Git config or daemon routes. Tools do not automatically retry or interpret errors. No passwords/tokens in tool variables or command literals: execution records are local diagnostic data, not a secret store.
+Gateway environment_exec and environment_bootstrap accept network_route=default|direct|proxy. Default follows [server policy](proxies.md); direct=true aliases direct. A route change requires a new request_key. Direct masks HTTP/HTTPS/ALL proxy variables, not Git config or daemon routes. Tools do not automatically retry. Never put secrets in commands or variables; execution records are local diagnostic data.
 
-Project analysis, installs, edits, builds and tests use helper execution. Host operations may manage Docker, task/KB records and artifact transfer. The shared workspace is mounted at its host absolute path so nested Docker bind mounts address the same files. Do not use helper-only paths as host-daemon bind sources. Helper Docker client config is isolated from host proxy forwarding.
+Apply the [file and tool boundaries](architecture.md#文件与工具归属) for helper, service and client operations. Helper Docker client config is isolated from host proxy forwarding.
 
 ## Evidence and reads
 
