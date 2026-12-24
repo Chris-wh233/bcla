@@ -56,7 +56,7 @@ codex
 PATH=/path/to/codex-bin:$PATH ./uninstall.sh
 ```
 
-卸载客户端不删除 Server、服务器配置或任务数据。只打包、自定义路径等选项见 [客户端参考](docs/client-reference.md)。
+卸载会注销本地市场并清理 BCLA 的 `marketplace` 和 `packages`，保留 Server、连接配置和历史任务数据。安装时指定了 `--home`，卸载时请传入相同路径。详见[客户端参考](docs/client-reference.md)。
 
 ## 进一步阅读
 
