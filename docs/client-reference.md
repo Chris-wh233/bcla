@@ -63,7 +63,7 @@ eval "$(ssh-agent -s)"
 ssh-add ~/.ssh/id_ed25519
 ```
 
-使用 ssh-agent 时，在根目录 `.mcp.json` 的 `mcpServers.bcla.env_vars` 中追加 `SSH_AUTH_SOCK`，再在同一终端安装并启动客户端，确保网关能访问已解锁的密钥。
+使用 ssh-agent 时，从已设置 `SSH_AUTH_SOCK` 的终端启动 Agent。
 
 验证不需要交互即可登录：
 
@@ -112,10 +112,10 @@ read -rsp 'SSH 密码: ' BCLA_BUILD_PASSWORD
 printf '\n'
 export BCLA_BUILD_PASSWORD
 ./install.sh
-codex
+# 在此终端启动 Agent
 ```
 
-安装器只登记变量名称，不保存密码。首次新增 `password_env` 名称时需重新安装；之后每次从新终端启动 Agent，重新提供变量即可，不必每次安装。其他 Agent 需在其 MCP 启动配置中传入此变量。
+安装器只登记变量名称，不保存密码。首次新增 `password_env` 名称时需重新安装；之后每次从新终端启动 Agent，重新提供变量即可，不必每次安装。
 
 **配置文件明文（不推荐）：**
 
@@ -143,7 +143,7 @@ printf '{"server_id":"builder-01"}' | python3 gateway/main.py --call server_prob
 
 | 需求 | 命令或设置 |
 | --- | --- |
-| 只准备包与配置，不向 Codex 注册 | `./install.sh --prepare-only` |
+| 只准备包与配置，不向 Agent 注册 | `./install.sh --prepare-only` |
 | 使用其他服务器配置文件 | `./install.sh --servers-file "$HOME/.config/bcla/work-servers.json"` |
 | 改客户端安装包存储目录 | `./install.sh --home /writable/path/bcla-client` |
 | 改客户端任务定位索引 | 启动 Agent 前设置 `BCLA_CLIENT_STATE=/writable/path/client.sqlite3`；默认 `~/.local/state/bcla/client.sqlite3` |
@@ -152,14 +152,9 @@ printf '{"server_id":"builder-01"}' | python3 gateway/main.py --call server_prob
 
 `--home`（或安装时的 `BCLA_HOME`）影响客户端包存储，不更改 Server 数据目录；后者在 [服务配置](../server/README.md#修改配置) 中设置。
 
-安装/卸载要求 PATH 指向真实 Codex 二进制。若 `codex` 是包装脚本，替换为实际二进制所在目录：
+通过 `--agent codex` 或 `--agent dsh` 指定目标。详见 [Codex](agents/codex.md) 和 [DSH](agents/dsh.md)。
 
-```sh
-PATH=/path/to/codex-bin:$PATH ./install.sh
-PATH=/path/to/codex-bin:$PATH ./uninstall.sh
-```
-
-缺少 `file` 工具时脚本要求手动确认；这不是让用户确认包装脚本可用。
+非交互调用未指定 `--agent` 时默认使用 Codex，自动化脚本建议显式指定。
 
 ## 个人配置
 
@@ -173,19 +168,19 @@ PATH=/path/to/codex-bin:$PATH ./uninstall.sh
 
 | 选项 | 默认值 | 作用 |
 | --- | --- | --- |
-| `release_ci_mode` | `manual` | 缺少 Release 但有适用 CI 时，等待用户提供产物；设为 `auto` 则在执行服务器上运行容器构建入口 |
+| `release_ci_mode` | `manual` | 缺少 Release 但有适用 CI 时，等待用户提供产物；设为 `auto` 则在执行服务器上运行容器构建入口。Release CI 仓库正在调整阶段，暂时不建议使用 `auto`|
 | `kb_publication` | `local-commit` | 生成经验后仅在 Server 上提交；设为 `push-main` 才授权推送知识库 main |
 
 ```text
-@BCLA 在 builder-01 上构建项目 A 的镜像，release_ci_mode=auto。
-@BCLA $bcla:gen-experience 为任务 bcla-... 生成经验，kb_publication=push-main。
+在 builder-01 上构建项目 A 的镜像，release_ci_mode=auto。
+为任务 bcla-... 生成经验，kb_publication=push-main。
 ```
 
 也可直接在提示词中要求跳过知识库、已有产物或 CI 中的某几项检索，或全部跳过，无需修改配置。可限定整个任务或指定依赖；未跳过的检索及必要的兼容性、ABI 检查和产物验证仍会进行。
 
 ```text
-@BCLA 构建项目 A 的镜像，本任务跳过知识库、已有产物和 CI 检索。
-@BCLA 构建项目 A 的镜像，仅跳过知识库检查。
+构建项目 A 的镜像，跳过知识库、已有产物和 CI 检索。
+构建项目 A 的镜像，跳过知识库检查。
 ```
 
 经验默认写在原任务 Server 的知识库；gen-maker 默认导出到该 Server 的 `<BCLA_HOME>/exports/<任务ID>/`。未指定任务时，gen-maker 选择当前会话最近创建的任务，不选择全局最近任务。

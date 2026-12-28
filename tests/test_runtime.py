@@ -16,7 +16,8 @@ from store import Store
 from runtime import Runtime, BOOTSTRAP
 from server import Server
 from kb_index import rebuild
-from install import prepare
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from adapters.codex.install import prepare
 
 
 class TaskTests(unittest.TestCase):

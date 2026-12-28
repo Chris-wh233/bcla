@@ -1,6 +1,5 @@
 {
   "name": "bcla",
-  "version": "2.0.0",
   "description": "Skill-led LoongArch64 image and artifact builds with a small persistent task store.",
   "author": {"name": "Chris-wh233"},
   "skills": "./skills/",

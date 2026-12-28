@@ -4,7 +4,7 @@
       "cwd": ".",
       "command": "python3",
       "args": ["./gateway/main.py"],
-      "env_vars": ["BCLA_SERVERS_FILE", "BCLA_CLIENT_STATE"],
+      "env_vars": ["SSH_AUTH_SOCK", "BCLA_SERVERS_FILE", "BCLA_CLIENT_STATE"],
       "tool_timeout_sec": 3700
     }
   }

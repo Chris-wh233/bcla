@@ -1,9 +1,7 @@
 """Remove only BCLA-managed client files, never the shared data root."""
 
-import argparse
 import errno
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -41,16 +39,13 @@ def cleanup(home):
                 raise
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--home", default=os.environ.get("BCLA_HOME"))
-    args = parser.parse_args()
+def main(args, action):
     listing = json.loads(subprocess.check_output(["codex", "plugin", "marketplace", "list", "--json"]))
     market = next((Path(m["root"]).resolve() for m in listing["marketplaces"]
                    if m["name"] == "bcla-local"), None)
     home = Path(args.home or (market.parent if market else "~/.local/share/bcla")).expanduser().resolve()
     if market and market != home / "marketplace":
-        parser.error(f"Registered marketplace is {market}; check --home or BCLA_HOME")
+        raise SystemExit(f"Registered marketplace is {market}; check --home or BCLA_HOME")
     subprocess.run(["codex", "plugin", "remove", "bcla@bcla-local"], check=True)
     if market:
         subprocess.run(["codex", "plugin", "marketplace", "remove", "bcla-local"], check=True)

@@ -10,7 +10,7 @@ from config import ConnectionError
 
 class Registry:
     def __init__(self, path=None):
-        self.path = Path(path or os.environ.get("BCLA_CLIENT_STATE", "~/.local/state/bcla/client.sqlite3")).expanduser()
+        self.path = Path(path or os.environ.get("BCLA_CLIENT_STATE") or "~/.local/state/bcla/client.sqlite3").expanduser()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as db:
             db.executescript("""

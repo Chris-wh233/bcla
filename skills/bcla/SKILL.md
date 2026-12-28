@@ -1,11 +1,11 @@
 ---
 name: bcla
-description: "Start or resume BCLA LoongArch64 image or artifact builds in the current conversation when explicitly invoked with @BCLA, @bcla, or this plugin's qualified skill name. Skills choose the route; the task store saves facts without scheduling."
+description: "Start or resume BCLA LoongArch64 image or artifact builds in the current conversation when the user explicitly invokes BCLA. Skills choose the route; the task store saves facts without scheduling."
 ---
 
 # BCLA
 
-Use the current Codex conversation and model. Codex owns the agent loop; Skills guide technical decisions, and tools persist facts and execute commands.
+Use the current Agent conversation and model. The Agent owns the agent loop; Skills guide technical decisions, and tools persist facts and execute commands.
 
 Use this plugin's MCP tools and sibling Skills. Before creating or resuming a task, apply [task selection and checkpoints](../../docs/task-protocol.md#task-selection-and-checkpoints); consult other protocol sections as needed.
 
@@ -19,7 +19,7 @@ If installed, apply the sibling `no-extra-checksums` Skill throughout task execu
 
 Activate task execution only when explicitly requested. Ordinary conversation may read and discuss logs without continuing builds.
 
-For a request to export a completed build as a standalone Makefile/Dockerfile project, follow [gen-maker](../gen-maker/SKILL.md), including its task-selection rules, instead of entering the build/resume steps below.
+For an explicit request to generate experience, follow [gen-experience](../gen-experience/SKILL.md) instead of starting a build. For a request to export a completed build as a standalone Makefile/Dockerfile project, follow [gen-maker](../gen-maker/SKILL.md), including its task-selection rules, instead of entering the build/resume steps below.
 
 1. Read the selected task or list tasks for the actual session identity when available. Do not fabricate a thread ID. If multiple tasks could match, ask for the task ID; never silently select the newest global task.
 2. For a new task, establish canonical repository, requested revision, `goal.kind` (`image` or `artifact`), targets, output format/compatibility constraints and supplied build source/environment. Existing tasks without kind remain image tasks unless the recorded request clearly says otherwise. Resolve ambiguity before costly work; persist with `task_open(action=create)`.
@@ -97,7 +97,7 @@ For helper transport failures, use [my-proxy](../my-proxy/SKILL.md) if installed
 
 Finish required work before success. Use a standalone `task_checkpoint` for success or explicit cancellation; check `container_stop` for failures. Pause/wait preserves helpers. Only call [environment cleanup](../../docs/task-protocol.md#environment-cleanup) on explicit request.
 
-Continue while useful work remains within the user's request. End on a real pause, cancellation, interruption or verified completion; BCLA does not force Codex to continue after a turn ends.
+Continue while useful work remains within the user's request. End on a real pause, cancellation, interruption or verified completion; BCLA does not force Agent to continue after a turn ends.
 
 For build outcomes use [result output](../../docs/result-output.md): common rules, matching build status and truthfulness exceptions. Keep cleanup and ordinary discussion separate.
 

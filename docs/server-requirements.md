@@ -4,7 +4,7 @@
 
 ## 必需环境
 
-- 原生 Linux/LoongArch64、glibc、ABI2.0；不支持 musl、ABI1.0 或其他架构。
+- Linux/LoongArch64、glibc、ABI2.0；不支持 musl、ABI1.0 或其他架构。
 - Python 3.10+、Bash、coreutils、glibc 的 `getconf`。
 - Docker Engine 与 CLI，可访问本机 `/var/run/docker.sock`。
 - SSH 服务仅在远端连接时需要；从 Git 获取源码时需要 Git。

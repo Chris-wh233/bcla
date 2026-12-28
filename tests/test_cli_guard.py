@@ -21,7 +21,7 @@ class CodexGuardTests(unittest.TestCase):
     def check(self, action="install", answer=""):
         return subprocess.run(
             [self.bash, "-c", 'source "$1"; check_codex "$2"',
-             "guard-test", str(ROOT / "scripts/check_codex.sh"), action],
+             "guard-test", str(ROOT / "adapters/codex/check.sh"), action],
             env=self.env, input=answer, text=True, capture_output=True)
 
     def wrapper(self):
@@ -73,6 +73,7 @@ class CodexGuardTests(unittest.TestCase):
     def test_entrypoints_reject_wrapper_and_help_skips_check(self):
         self.with_file()
         self.wrapper()
+        (self.bin / "bash").symlink_to(self.bash)
         (self.bin / "python3").symlink_to(shutil.which("python3"))
         (self.bin / "dirname").symlink_to(shutil.which("dirname"))
         for script in ("install.sh", "uninstall.sh"):
@@ -90,7 +91,7 @@ class CodexGuardTests(unittest.TestCase):
             [self.bash, str(ROOT / "install.sh"), "--prepare-only", "--home", str(prepared)],
             env=self.env, input="", text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue((prepared / "marketplace/plugins/bcla/scripts/check_codex.sh").is_file())
+        self.assertTrue((prepared / "marketplace/plugins/bcla/gateway/main.py").is_file())
         self.assertNotIn("WRAPPER_EXECUTED", result.stdout)
 
 

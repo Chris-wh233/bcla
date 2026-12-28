@@ -1,8 +1,12 @@
 """Shared stdio MCP framing; contains no task runtime or Agent dependency."""
 
+from pathlib import Path
 import json
 import sys
 import traceback
+
+
+VERSION = (Path(__file__).resolve().parents[1] / "VERSION").read_text().strip()
 
 
 def schema(properties, required=()):
@@ -34,7 +38,8 @@ def validate_arguments(definition, arguments):
 
 class MCPServer:
     server_name = "bcla"
-    modern = False
+    # Modern stdio may probe discovery in a different process from tool calls.
+    modern = True
     tool_definitions = []
 
     def handle(self, message):
@@ -46,15 +51,16 @@ class MCPServer:
             version = params.get("protocolVersion")
             if version not in {"2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25", "2026-07-28"}:
                 version = "2025-06-18"
+            self.modern = version == '2026-07-28'
             result = dict(protocolVersion=version, capabilities={"tools": {}},
-                          serverInfo={"name": self.server_name, "version": "2.0.0"})
+                          serverInfo={"name": self.server_name, "version": VERSION})
             if getattr(self, "instructions", None):
                 result["instructions"] = self.instructions
         elif method == "server/discover":
             self.modern = True
             result = dict(resultType="complete", supportedVersions=["2026-07-28"],
                           capabilities={"tools": {}}, ttlMs=0, cacheScope="private",
-                          _meta={"io.modelcontextprotocol/serverInfo": {"name": self.server_name, "version": "2.0.0"}})
+                          _meta={"io.modelcontextprotocol/serverInfo": {"name": self.server_name, "version": VERSION}})
         elif method == "ping":
             result = {}
         elif method == "tools/list":

@@ -283,7 +283,7 @@ class TransportTests(unittest.TestCase):
             self.assertEqual(responses[2]["structuredContent"]["servers"], [])
             self.assertFalse((root / "records.sqlite3").exists())
 
-    def test_real_stdio_connection_without_codex_metadata(self):
+    def test_real_stdio_connection_without_agent_metadata(self):
         with tempfile.TemporaryDirectory() as tmp, \
                 patch("transport.command", return_value=backend_process(tmp, ["server.py"])):
             entry = dict(transport="local-docker", container="test-service")

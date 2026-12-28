@@ -14,8 +14,7 @@ ENV PYTHONUNBUFFERED=1 \
     BCLA_DOCKER_BIN=/usr/bin/docker
 
 WORKDIR /opt/bcla
-COPY .codex-plugin/ ./.codex-plugin/
-COPY .mcp.json README.md install.sh uninstall.sh ./
+COPY VERSION README.md ./
 COPY runtime/ ./runtime/
 COPY server/ ./server/
 COPY scripts/ ./scripts/
@@ -28,7 +27,7 @@ COPY server/container/healthcheck.py /usr/local/bin/bcla-server-healthcheck
 RUN chmod 0755 /usr/local/bin/bcla-server-*
 
 ARG BCLA_REVISION=unknown
-ARG BCLA_VERSION=2.0.0
+ARG BCLA_VERSION=unknown
 LABEL org.opencontainers.image.authors="wuhao <wuhao01@loongson.cn>" \
       org.opencontainers.image.title="BCLA Server" \
       org.opencontainers.image.description="Shared BCLA stdio MCP runtime for a native LoongArch64 Docker host" \

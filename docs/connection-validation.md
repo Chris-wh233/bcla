@@ -30,4 +30,4 @@ python3 scripts/smoke_gateway.py \
 - 非 LoongArch 客户端以及实际 Agent 的插件安装和 Skills 加载。
 - 真实任务的 KB 同步、经验生成、gen-maker 和客户端下载；结构/脚本测试不能替代这些模型行为验收。
 
-参考 [服务器配置](servers.md)、[环境需求](server-requirements.md) 和 [行为验收](behavior-evaluation.md)。协议层沿用共享的 stdio 适配，网关不依赖 Codex SDK 或会话数据库。
+参考 [服务器配置](servers.md)、[环境需求](server-requirements.md) 和 [行为验收](behavior-evaluation.md)。协议层沿用共享的 stdio 适配，网关不依赖 特定 Agent 的 SDK 或会话数据库。

@@ -15,7 +15,7 @@ The first summary line is `任务状态：` with the mapping below. Bold labels 
 交付物：<image tags and local-only/unpublished or actual publication status; artifact path/directory>
 验证：<key checks actually passed>
 限制：<build-induced omissions or important verification gaps; omit if none>
-后续：可使用 @BCLA $bcla:gen-experience 为本任务生成构建经验。
+后续：可使用 BCLA 的 gen-experience 技能 为本任务生成构建经验。
 工作空间：<absolute path>
 ```
 

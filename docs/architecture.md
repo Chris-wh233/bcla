@@ -66,7 +66,7 @@ Server 重启可能终止 worker，辅助容器里的进程却可能继续运行
 
 ## 部署与数据边界
 
-宿主安装检查验证原生 Linux/LoongArch64、glibc 和 ABI2.0，仅在部署入口检查，不重复判断自有服务镜像的 ABI。新加载器为 `/lib64/ld-linux-loongarch-lp64d.so.1`，旧加载器为 `/lib64/ld.so.1`；仅有新路径允许、仅有旧路径拒绝；双路径时检查实际 ls 的 interpreter，无法确认则拒绝。
+部署 Server 时，会在安装入口检查 Linux/LoongArch64、glibc 和 ABI2.0（通过加载器 /lib64/ld-linux-loongarch-lp64d.so.1 和 /lib64/ld.so.1 进行区分），并拒绝 ABI1.0 系统安装该服务。
 
 服务数据以宿主相同绝对路径绑定，辅助容器沿用工作区路径，以便宿主 Docker 正确解析兄弟容器 bind 来源。默认 bootstrap 工具与实现见 [get-container-image](../skills/get-container-image/SKILL.md)；具体工具链不放进宿主。
 
