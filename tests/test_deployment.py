@@ -107,7 +107,7 @@ class DeployTests(unittest.TestCase):
         self.assertEqual(build[-1], str(PROJECT.parent))
         self.assertEqual(build[build.index("--file") + 1], str(PROJECT / "Dockerfile"))
         self.assertTrue(any(arg.startswith("BCLA_REVISION=") for arg in build))
-        version = json.loads((PROJECT.parent / ".codex-plugin/plugin.json").read_text())["version"].split("+")[0]
+        version = (PROJECT.parent / "VERSION").read_text().strip()
         self.assertIn("BCLA_VERSION=" + version, build)
         self.assertFalse(any(call[0] in {"run", "pull"} for call in calls))
 

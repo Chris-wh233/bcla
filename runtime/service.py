@@ -7,6 +7,8 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
+from protocol import VERSION
+
 API_VERSION = 1
 
 
@@ -39,7 +41,7 @@ class Service:
             reason = None if ready else "Docker daemon must be native Linux/LoongArch64"
         except Exception:
             ready, reason = False, "Docker daemon unavailable or permission denied"
-        return dict(service="bcla", api_version=API_VERSION, core_version="2.0.0",
+        return dict(service="bcla", api_version=API_VERSION, core_version=VERSION,
                     instance_id=self.store.instance_id, home=str(self.store.home),
                     root=str(ROOT), python=os.sys.executable,
                     capabilities=["tasks", "service_exec", "files", "transfer-v1"],

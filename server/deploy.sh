@@ -39,7 +39,7 @@ docker_local() { docker --host unix:///var/run/docker.sock "$@"; }
 build_image() {
     python3 "$project_dir/check_host.py" --data-dir "${BCLA_DATA_DIR:-$HOME/.local/share/bcla}" --action "$action" >&2
     local version revision=unknown options=()
-    version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"].split("+")[0])' "$repo_root/.codex-plugin/plugin.json")
+    version=$(<"$repo_root/VERSION")
     if git -C "$repo_root" rev-parse --verify HEAD >/dev/null 2>&1; then
         revision=$(git -C "$repo_root" describe --always --dirty)
     fi

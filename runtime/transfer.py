@@ -18,6 +18,10 @@ def pack(source, output):
         archive.add(source, arcname="payload", recursive=True)
 
 
+def inside(path, root):
+    return path == root or root in path.parents
+
+
 def unpack(source, destination, max_bytes=20 * 1024**3, commit=True):
     destination = Path(destination).absolute()
     if destination.exists() or destination.is_symlink():
@@ -34,7 +38,7 @@ def unpack(source, destination, max_bytes=20 * 1024**3, commit=True):
                 if entries > 1000000 or not parts or parts[0] != "payload" or ".." in parts or member.name.startswith("/"):
                     raise ValueError("Invalid archive member path or entry limit")
                 target = staging.joinpath(*parts)
-                if not target.resolve().is_relative_to(staging):
+                if not inside(target.resolve(), staging):
                     raise ValueError("Archive link escapes destination")
                 target.parent.mkdir(parents=True, exist_ok=True)
                 if member.isdir():
@@ -47,7 +51,7 @@ def unpack(source, destination, max_bytes=20 * 1024**3, commit=True):
                         shutil.copyfileobj(reader, writer, length=1024 * 1024)
                 elif member.issym():
                     link = Path(member.linkname)
-                    if link.is_absolute() or not (target.parent / link).resolve().is_relative_to(staging / "payload"):
+                    if link.is_absolute() or not inside((target.parent / link).resolve(), staging / "payload"):
                         raise ValueError("Archive symlink escapes payload")
                     target.symlink_to(member.linkname)
                 else:

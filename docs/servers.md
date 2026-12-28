@@ -79,12 +79,12 @@ printf '{"server_id":"builder-01"}' | python3 gateway/main.py --call server_prob
 
 将多个条目放进同一个 `servers` 对象，参考 [完整示例](../gateway/servers.example.json)。`default_server` 填默认服务器 ID；设为 `null` 时，新任务先询问使用哪一台。
 
-指定执行机器的提示词：
+调用 BCLA 后指定执行机器：
 
 ```text
-@BCLA 在 builder-01 上构建项目 A 的镜像。
+在 builder-01 上构建项目 A 的镜像。
 ```
 
-也可以使用 `description` 中的中文名称，例如 `@BCLA 在构建机1上构建项目 A 的镜像`。模型通过服务器列表将描述匹配到对应 ID；描述不是工具参数支持的别名。
+也可以使用 `description` 中的中文名称，例如 `在构建机1上构建项目 A 的镜像`。模型通过服务器列表将描述匹配到对应 ID；描述不是工具参数支持的别名。
 
 任务恢复时仍使用原服务器。路径归属、任务绑定及连接失败的处理规则见 [架构说明](architecture.md)。

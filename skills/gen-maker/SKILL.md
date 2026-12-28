@@ -13,7 +13,7 @@ If installed, apply the sibling `no-extra-checksums` Skill during export and rep
 
 ## Select task and destination
 
-Run on a user request to export a build project, including natural language routed here by BCLA. Do not automatically export at build completion. Use `@BCLA $bcla:gen-maker`, optionally with a task ID and output directory.
+Run on a user request to export a build project, including natural language routed here by BCLA. Do not automatically export at build completion. The user may supply a task ID and output directory.
 
 - An explicit task ID takes precedence. Otherwise select the current conversation's task; if several belong to this conversation, select the most recently created one, not the most recently updated or most recently successful one. Announce the selected task ID before exporting.
 - Use the actual session identity with `task_open(action=list)` when available. Without MCP thread metadata, the list can include all tasks: verify session ownership using recorded session IDs or task creation evidence in this conversation. Never substitute the globally newest task or invent a session ID. If ownership or creation order cannot be established, ask for the task ID.

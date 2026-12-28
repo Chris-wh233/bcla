@@ -45,7 +45,7 @@ def command(entry, program=None):
             if not auth.get("identity_file"):
                 raise ConnectionError("INVALID_CONFIG", "key authentication requires identity_file")
             argv += ["-i", str(Path(auth["identity_file"]).expanduser()), "-o", "IdentitiesOnly=yes"]
-    return [*argv, entry["host"], shlex.join(remote)], env
+    return [*argv, entry["host"], " ".join(map(shlex.quote, remote))], env
 
 
 class Connection:

@@ -1,6 +1,6 @@
 # BCLA
 
-面向 LoongArch64 ABI2.0 的 AI Agent 插件，目前支持 Codex。用于便捷构建容器镜像，以及二进制、库、RPM、DEB、分发压缩包等独立产物。
+面向 LoongArch64 ABI2.0 的 AI Agent 插件，支持 Codex 和 DeepSeek Harness（DSH）。用于便捷构建容器镜像，以及二进制、库、RPM、DEB、分发压缩包等独立产物。
 
 ## 快速开始
 
@@ -17,34 +17,32 @@ cd bcla
 2. 在客户端按 [连接配置](docs/servers.md) 配置本机或远端服务器，并验证连接。
 3. 按需配置[服务器代理](docs/proxies.md)或[个人知识库](docs/client-reference.md#个人配置)，然后安装客户端：
 
-安装/卸载时要求 PATH 指向真实 Codex 二进制。若 codex 是包装脚本，替换为实际二进制所在目录。
+| Agent | 安装命令 | 使用入口 |
+| --- | --- | --- |
+| [Codex](docs/agents/codex.md) | `./install.sh --agent codex` | 输入 `@BCLA` |
+| [DSH](docs/agents/dsh.md) | `./install.sh --agent dsh` | 输入 `/bcla` |
 
-```sh
-PATH=/path/to/codex-bin:$PATH ./install.sh
-codex
-```
-
-安装或更新后开启新会话。客户端需要 Bash、Python 3.10+ 和 Codex CLI；连接远端时还需 OpenSSH 客户端。
+直接运行 `./install.sh` 可交互选择。安装或更新后重启 Agent 并开新会话。客户端需要 Bash、Python 和对应 Agent，远端连接还需 OpenSSH。
 
 ## 发起任务
 
-在会话中输入 `@BCLA` 加需求即可。把下列示例的项目、版本和任务 ID 换成实际值。
+选中入口后（codex 使用 @bcla；dsh 使用 /bcla），输入需求。把下列示例的项目、版本和任务 ID 换成实际值。
 
 任务 ID 为 `bcla-...`，通常包含在回复的工作区路径中；不确定时可直接询问模型当前任务 ID。
 
 | 操作 | 示例 |
 | --- | --- |
-| 构建镜像 | `@BCLA 在 builder-01 上构建 beszel v0.18.8 的 hub 和 agent 镜像，只要 Alpine 版本` |
-| 构建独立产物 | `@BCLA 从源码构建 MySQL 8.4.0 的 LoongArch64 RPM，不构建镜像` |
-| 暂停 | `@BCLA 暂停任务 bcla-... 并保存检查点` |
-| 恢复 | `@BCLA 恢复 builder-01 上的任务 bcla-...，所需资源位于该服务器的 /tmp/static.zip` |
-| 提供本地文件 | `@BCLA 将客户端 /tmp/static.zip 上传到任务 bcla-... 的工作区，验证后恢复任务` |
-| 修正成功任务 | `@BCLA 根据刚刚定位的问题修复任务 bcla-... 的镜像，并重新验证` |
-| 清理任务容器 | `@BCLA 清理任务 bcla-... 的环境，保留工作区` |
-| 生成经验 | `@BCLA $bcla:gen-experience 为任务 bcla-... 生成构建经验` |
-| 导出镜像项目 | `@BCLA $bcla:gen-maker 为任务 bcla-... 生成扁平项目，并下载到客户端 /tmp/bcla-export` |
+| 构建镜像 | `在 builder-01 上构建 beszel v0.18.8 的 hub 和 agent 镜像，只要 Alpine 版本` |
+| 构建独立产物 | `构建 MySQL 8.4.0 的 RPM 包` |
+| 暂停 | `暂停任务 bcla-...` |
+| 恢复 | `恢复 builder-01 上的任务 bcla-...，所需资源位于该服务器的 /tmp/static.zip` |
+| 提供本地文件 | `将客户端 /tmp/static.zip 上传到任务 bcla-... 的工作区，验证后恢复任务` |
+| 修正成功任务 | `根据刚刚定位的问题修复任务 bcla-... 的镜像，并重新验证` |
+| 清理任务容器 | `清理任务 bcla-... 的环境` |
+| 生成经验 | `为任务 bcla-... 生成构建经验` |
+| 导出镜像项目 | `为任务 bcla-... 生成扁平项目，并下载到客户端 /tmp/bcla-export` |
 
-只讨论、不继续执行时，省略 `@BCLA` 并指出任务 ID，例如：`给我一个简易的 Workflow ，使用 github 的 x86 机器生成任务 bcla-... 需要的前端资源`。
+只讨论任务、不继续执行时，不必调用 BCLA，例如：`给我一个简易的 Workflow ，使用 github 的 x86 机器生成任务 bcla-... 需要的前端资源`。
 
 经验生成和项目导出均需主动请求；gen-maker 只支持成功的镜像任务。任务选项见 [进阶用法](docs/client-reference.md#任务选项)。
 
@@ -55,10 +53,10 @@ codex
 更新源码后再次运行 `./install.sh`；Server 更新按 [服务管理](server/README.md#管理服务) 操作。
 
 ```sh
-PATH=/path/to/codex-bin:$PATH ./uninstall.sh
+./uninstall.sh --agent codex  # 或 --agent dsh
 ```
 
-卸载会注销本地市场并清理 BCLA 的 `marketplace` 和 `packages`，保留 Server、连接配置和历史任务数据。安装时指定了 `--home`，卸载时请传入相同路径。详见[客户端参考](docs/client-reference.md)。
+卸载只移除所选 Agent 的 BCLA 注册和安装文件，保留 Server、连接配置和历史任务数据。安装时指定了 `--home`，卸载时请传入相同路径。详见[客户端参考](docs/client-reference.md)。
 
 ## 进一步阅读
 

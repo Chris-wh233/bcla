@@ -52,7 +52,6 @@ class Gateway(MCPServer):
         self.config_path = config
         self.registry = registry or Registry()
         self.connector = connector
-        self.modern = False
 
     def info(self, connection, name, expected=None, accept=None):
         info = connection.call("server_info", {})

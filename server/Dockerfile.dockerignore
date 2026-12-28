@@ -1,10 +1,6 @@
 *
-!.codex-plugin/
-!.codex-plugin/**
-!.mcp.json
+!VERSION
 !README.md
-!install.sh
-!uninstall.sh
 !runtime/
 !runtime/**
 !server/

@@ -17,7 +17,6 @@ class Server(MCPServer):
         self.store = store or Store()
         self.runtime = Runtime(self.store)
         self.service = Service(self.store, self.runtime)
-        self.modern = False
 
     def call(self, name, args, session_id=None):
         result = self.dispatch(name, args, session_id)

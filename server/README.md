@@ -63,7 +63,6 @@ export BCLA_DATA_DIR="$HOME/.local/share/bcla-server"
 | `./server/deploy.sh build` | 只构建服务镜像 |
 | `./server/deploy.sh up` | 使用已有本地镜像启动服务 |
 | `./server/deploy.sh status` | 查看状态 |
-| `./server/deploy.sh stdio` | 连接服务的 MCP 标准输入输出入口，供诊断使用 |
 | `./server/deploy.sh down` | 删除受管理的服务容器，保留数据、镜像和任务辅助容器 |
 
 升级前先处理活跃任务并备份数据，再执行：
